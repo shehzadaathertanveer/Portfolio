@@ -1,0 +1,70 @@
+import { useState } from 'react'
+import MessageInbox from './MessageInbox'
+import ProjectManager from './ProjectManager'
+import VisitStats from './VisitStats'
+
+const TABS = [
+  { id: 'projects', label: 'Projects' },
+  { id: 'messages', label: 'Messages' },
+]
+
+const AdminDashboard = ({ username, onLogout }) => {
+  const [tab, setTab] = useState('projects')
+
+  return (
+    <div>
+      <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.34em] text-gold">
+            The Studio
+          </p>
+          <h1 className="mt-2 font-serif text-4xl leading-tight text-parchment sm:text-5xl">
+            Welcome back, <span className="italic text-gold-light">{username}</span>
+          </h1>
+          <p className="mt-2 max-w-xl text-sm leading-relaxed text-mist">
+            Hang new pieces on the wall, update links, and read every note sent from your
+            portfolio.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onLogout}
+          className="w-fit shrink-0 rounded-lg border border-white/10 px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.14em] text-mist transition-colors hover:border-red-400/50 hover:text-red-300"
+        >
+          Log out
+        </button>
+      </div>
+
+      <div className="mt-8">
+        <VisitStats onUnauthorized={onLogout} />
+      </div>
+
+      <div className="mt-8 flex w-fit gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] p-1.5">
+        {TABS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => setTab(item.id)}
+            className={`rounded-lg px-5 py-2 text-sm font-semibold transition-colors ${
+              tab === item.id
+                ? 'bg-gold text-ink'
+                : 'text-mist hover:text-gold-light'
+            }`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-6">
+        {tab === 'projects' ? (
+          <ProjectManager onUnauthorized={onLogout} />
+        ) : (
+          <MessageInbox onUnauthorized={onLogout} />
+        )}
+      </div>
+    </div>
+  )
+}
+
+export default AdminDashboard

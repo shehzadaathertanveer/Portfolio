@@ -1,0 +1,28 @@
+export const PROFILE = {
+  name: 'Shehzada Ather',
+  firstName: 'Shehzada',
+  lastName: 'Ather',
+  role: 'Web Developer',
+  education: 'BSIT Student',
+  location: 'Lahore, Pakistan',
+  tagline:
+    'From Lahore, Pakistan — I design and build playful, high-performance web experiences that people remember.',
+  email: 'shehzadaather@gmail.com',
+  phone: '+92 300 0000000',
+  github: 'https://github.com/shehzadaathertanveer',
+  linkedin: 'https://www.linkedin.com/in/shehzada-ather',
+}
+
+export const CAT_NAME = 'Luna'
+
+export const TOKEN_KEY = 'sa_admin_token'
+export const INTRO_KEY = 'sa_intro_done'
+export const VISITOR_KEY = 'sa_visitor_id'
+
+// Private dashboard URL — deliberately not linked anywhere in the public UI.
+export const ADMIN_PATH = '/studio-7f3a9c'
+
+export const NAV_LINKS = [
+  { label: 'Projects', href: '#projects' },
+  { label: 'Contact', href: '#contact' },
+]
