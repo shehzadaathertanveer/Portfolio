@@ -1,0 +1,288 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { feedService } from '../../services/feedService'
+import { getVisitorId } from '../../utils/visitor'
+import PixelLuna from './PixelLuna'
+
+const HEARTS = Array.from({ length: 6 }, (_, id) => ({
+  id,
+  dx: (id - 2.5) * 17,
+  delay: id * 0.07,
+}))
+
+const TreatIcon = ({ className = '' }) => (
+  <svg viewBox="0 0 16 10" className={className} shapeRendering="crispEdges" aria-hidden="true">
+    <rect x="0" y="3" width="3" height="4" fill="#c8a96a" />
+    <rect x="1" y="2" width="2" height="6" fill="#e6d2a4" />
+    <rect x="3" y="1" width="8" height="8" fill="#3a2012" />
+    <rect x="4" y="2" width="7" height="6" fill="#e08a45" />
+    <rect x="5" y="3" width="5" height="2" fill="#ffd08a" />
+    <rect x="11" y="1" width="2" height="8" fill="#3a2012" />
+    <rect x="13" y="0" width="3" height="5" fill="#e08a45" />
+    <rect x="13" y="5" width="3" height="5" fill="#e08a45" />
+    <rect x="6" y="4" width="1" height="1" fill="#2b170d" />
+  </svg>
+)
+
+/**
+ * Feed Luna. Pressing the button hands the visitor a pixel treat that tracks
+ * the cursor; Luna pads after it wherever it moves. Clicking drops the treat,
+ * she runs over, eats it, and the feed is counted for the studio dashboard.
+ */
+const FeedCat = ({ catName = 'Luna' }) => {
+  const [active, setActive] = useState(false)
+  const [dropped, setDropped] = useState(false)
+  const [eating, setEating] = useState(false)
+  const [toast, setToast] = useState(null)
+
+  const treatRef = useRef(null)
+  const actorRef = useRef(null)
+  const flipRef = useRef(null)
+  const svgRef = useRef(null)
+  const lastPointer = useRef({ x: 0, y: 0 })
+
+  const activeRef = useRef(false)
+  const droppedRef = useRef(false)
+  const eatingRef = useRef(false)
+  const fedRef = useRef(false)
+  const dropPoint = useRef({ x: 0, y: 0 })
+  const pointer = useRef({ x: 0, y: 0 })
+  const timers = useRef([])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined
+    lastPointer.current = {
+      x: window.innerWidth * 0.62,
+      y: window.innerHeight * 0.58,
+    }
+    const track = (event) => {
+      lastPointer.current = { x: event.clientX, y: event.clientY }
+    }
+    window.addEventListener('pointermove', track, { passive: true })
+    return () => window.removeEventListener('pointermove', track)
+  }, [])
+
+  const clearTimers = useCallback(() => {
+    timers.current.forEach((id) => clearTimeout(id))
+    timers.current = []
+  }, [])
+
+  const reset = useCallback(() => {
+    clearTimers()
+    activeRef.current = false
+    droppedRef.current = false
+    eatingRef.current = false
+    fedRef.current = false
+    setActive(false)
+    setDropped(false)
+    setEating(false)
+    setToast(null)
+    if (typeof document !== 'undefined') {
+      delete document.documentElement.dataset.feeding
+    }
+  }, [clearTimers])
+
+  useEffect(() => () => clearTimers(), [clearTimers])
+
+  useEffect(() => {
+    if (!active) return undefined
+
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+    activeRef.current = true
+    droppedRef.current = false
+    eatingRef.current = false
+    fedRef.current = false
+    document.documentElement.dataset.feeding = 'true'
+    const previousCursor = document.body.style.cursor
+    document.body.style.cursor = 'crosshair'
+
+    const startX = window.innerWidth / 2
+    const startY = window.innerHeight - 130
+    const cat = { x: startX, y: startY }
+    let dir = 1
+    pointer.current = {
+      x: Math.max(40, Math.min(window.innerWidth - 40, lastPointer.current.x)),
+      y: Math.max(80, Math.min(window.innerHeight - 120, lastPointer.current.y)),
+    }
+
+    const placeTreat = (x, y) => {
+      const el = treatRef.current
+      if (el) el.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`
+    }
+    const placeCat = () => {
+      const el = actorRef.current
+      if (!el) return
+      el.style.transform = `translate3d(${cat.x.toFixed(1)}px, ${cat.y.toFixed(1)}px, 0) translate(-50%, -78%)`
+      if (flipRef.current) flipRef.current.style.transform = `scaleX(${dir})`
+    }
+
+    placeTreat(pointer.current.x, pointer.current.y)
+    placeCat()
+
+    const onPointerMove = (event) => {
+      if (droppedRef.current || eatingRef.current) return
+      pointer.current = { x: event.clientX, y: event.clientY }
+      placeTreat(event.clientX, event.clientY)
+    }
+
+    const onPointerDown = (event) => {
+      if (droppedRef.current || eatingRef.current) return
+      if (event.button !== undefined && event.button !== 0 && event.pointerType === 'mouse') return
+      event.preventDefault()
+      event.stopPropagation()
+      droppedRef.current = true
+      dropPoint.current = { x: event.clientX, y: event.clientY }
+      pointer.current = { x: event.clientX, y: event.clientY }
+      placeTreat(event.clientX, event.clientY)
+      setDropped(true)
+    }
+
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        reset()
+      }
+    }
+
+    window.addEventListener('pointermove', onPointerMove, { passive: true })
+    window.addEventListener('pointerdown', onPointerDown, true)
+    window.addEventListener('keydown', onKeyDown)
+
+    let rafId = 0
+    let last = performance.now()
+    const speed = reduced ? 1400 : 560
+
+    const frame = (now) => {
+      const dt = Math.min((now - last) / 1000, 0.05)
+      last = now
+      if (!eatingRef.current) {
+        const target = droppedRef.current
+          ? { x: dropPoint.current.x, y: dropPoint.current.y + 10 }
+          : { x: pointer.current.x, y: pointer.current.y + 26 }
+        const dx = target.x - cat.x
+        const dy = target.y - cat.y
+        const dist = Math.hypot(dx, dy)
+        const moving = dist > 4
+        if (moving) {
+          const step = Math.min(dist, speed * dt)
+          cat.x += (dx / dist) * step
+          cat.y += (dy / dist) * step
+          if (Math.abs(dx) > 8) dir = dx > 0 ? 1 : -1
+        }
+        if (svgRef.current) svgRef.current.classList.toggle('is-running', moving)
+        placeCat()
+
+        if (droppedRef.current && dist < 38) {
+          eatingRef.current = true
+          setEating(true)
+          if (svgRef.current) svgRef.current.classList.remove('is-running')
+          if (!fedRef.current) {
+            fedRef.current = true
+            const x = cat.x
+            const y = cat.y
+            if (treatRef.current) {
+              treatRef.current.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%) scale(0.2)`
+              treatRef.current.style.opacity = '0'
+            }
+            setToast(`${catName} loved it! Treat delivered.`)
+            feedService.track({ visitorId: getVisitorId() }).catch(() => {})
+            timers.current.push(setTimeout(reset, 1750))
+          }
+        }
+      }
+      rafId = requestAnimationFrame(frame)
+    }
+    rafId = requestAnimationFrame(frame)
+
+    return () => {
+      cancelAnimationFrame(rafId)
+      window.removeEventListener('pointermove', onPointerMove)
+      window.removeEventListener('pointerdown', onPointerDown, true)
+      window.removeEventListener('keydown', onKeyDown)
+      delete document.documentElement.dataset.feeding
+      document.body.style.cursor = previousCursor
+      activeRef.current = false
+    }
+  }, [active, catName, reset])
+
+  const startFeeding = (event) => {
+    event.preventDefault()
+    event.stopPropagation()
+    setDropped(false)
+    setEating(false)
+    setToast(null)
+    setActive(true)
+  }
+
+  return (
+    <>
+      {!active && (
+        <button
+          id="feed-cat-btn"
+          type="button"
+          className="feed-cat-btn"
+          onClick={startFeeding}
+          aria-label={`Feed ${catName} a treat`}
+          title="Carry a treat to her — follow the cursor, click to drop it"
+        >
+          <TreatIcon className="h-3.5 w-auto" />
+          Feed {catName}
+        </button>
+      )}
+
+      {active && (
+        <div className="feed-overlay" aria-live="polite">
+          <div className="feed-banner">
+            {dropped ? (
+              eating ? (
+                <span>{toast ?? `${catName} is eating…`}</span>
+              ) : (
+                <span>{catName} is on her way to the treat…</span>
+              )
+            ) : (
+              <span>
+                Move the pointer — <strong>click</strong> (or tap) to drop the treat
+                <span className="hidden sm:inline"> · Esc to cancel</span>
+              </span>
+            )}
+          </div>
+
+          {!eating && (
+            <div ref={treatRef} className={`feed-treat ${dropped ? 'is-dropped' : ''}`}>
+              <TreatIcon className="feed-treat-svg" />
+            </div>
+          )}
+
+          <div ref={actorRef} className="feed-cat-actor">
+            <div ref={flipRef} className="feed-cat-flip">
+              <svg ref={svgRef} viewBox="0 0 64 50" className="feed-cat-svg" aria-hidden="true">
+                <g transform="translate(0 1)">
+                  <PixelLuna mood={eating ? 'yawning' : 'awake'} />
+                </g>
+              </svg>
+            </div>
+            {eating && (
+              <div className="feed-hearts" aria-hidden="true">
+                {HEARTS.map((heart) => (
+                  <span
+                    key={heart.id}
+                    className="feed-heart"
+                    style={{ '--heart-dx': `${heart.dx}px`, '--heart-delay': `${heart.delay}s` }}
+                  >
+                    ♥
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {toast && <div className="feed-toast">{toast}</div>}
+        </div>
+      )}
+    </>
+  )
+}
+
+export default FeedCat

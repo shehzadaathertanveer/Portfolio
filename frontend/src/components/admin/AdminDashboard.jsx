@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import LunaPanel from './LunaPanel'
 import MessageInbox from './MessageInbox'
 import ProjectManager from './ProjectManager'
 import VisitStats from './VisitStats'
@@ -6,6 +7,7 @@ import VisitStats from './VisitStats'
 const TABS = [
   { id: 'projects', label: 'Projects' },
   { id: 'messages', label: 'Messages' },
+  { id: 'luna', label: 'Luna' },
 ]
 
 const AdminDashboard = ({ username, onLogout }) => {
@@ -22,8 +24,8 @@ const AdminDashboard = ({ username, onLogout }) => {
             Welcome back, <span className="italic text-gold-light">{username}</span>
           </h1>
           <p className="mt-2 max-w-xl text-sm leading-relaxed text-mist">
-            Hang new pieces on the wall, update links, and read every note sent from your
-            portfolio.
+            Hang new pieces on the wall, update links, read every note sent from your
+            portfolio, and keep an eye on the studio cat.
           </p>
         </div>
         <button
@@ -57,11 +59,9 @@ const AdminDashboard = ({ username, onLogout }) => {
       </div>
 
       <div className="mt-6">
-        {tab === 'projects' ? (
-          <ProjectManager onUnauthorized={onLogout} />
-        ) : (
-          <MessageInbox onUnauthorized={onLogout} />
-        )}
+        {tab === 'projects' && <ProjectManager onUnauthorized={onLogout} />}
+        {tab === 'messages' && <MessageInbox onUnauthorized={onLogout} />}
+        {tab === 'luna' && <LunaPanel onUnauthorized={onLogout} />}
       </div>
     </div>
   )

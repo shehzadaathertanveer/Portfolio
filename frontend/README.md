@@ -1,16 +1,22 @@
-# React + Vite
+# Portfolio Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React 19 + Vite 8 + Tailwind CSS v4 frontend for Shehzada Ather's portfolio.
 
-Currently, two official plugins are available:
+```bash
+npm install
+npm run dev      # http://localhost:5173 (proxies /api → http://localhost:5000)
+npm run lint     # oxlint
+npm run build    # production bundle in dist/
+```
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+See the [root README](../README.md) for the full feature tour, API reference, admin path (`/studio-7f3a9c`), intro sequence timings and lighting model.
 
-## React Compiler
+## Where things live
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+- `src/pages/Experience.jsx` — orchestrates the castle chamber, meltdown phases, revealed site and the Feed Luna game.
+- `src/hooks/useIntroSequence.js` — phase machine (`INTRO → YAWN → ANGRY → ATTACK → CHAOS → WORLDS → BOOM → REVEAL`), world-flip timings and reduced-motion behaviour.
+- `src/components/experience/` — castle room objects (`RoomScene`, `CastleBackdrop`, `CastleWindow`, `CastleBanner`, `Curtain`, `RoomTable`, `PixelLuna`), meltdown visuals (`ShatterCanvas`, `GlitchChaos`, `WorldFlip`, `BoomFlash`), `FeedCat`, `GlassCursor`.
+- `src/components/sections/` — revealed page sections (`IntroHero`, `ProjectsWall`, `CatGuide`, `ContactSection`).
+- `src/components/admin/` — studio login/dashboard, project manager, message inbox, `VisitStats`, `LunaPanel` (cat name + feed stats).
+- `src/context/CatContext.jsx` — shares the persisted cat name from `GET /api/settings` across the site.
+- `src/index.css` — Tailwind v4 theme plus all room/curtain/cat/meltdown/reveal/reduced-motion styles.

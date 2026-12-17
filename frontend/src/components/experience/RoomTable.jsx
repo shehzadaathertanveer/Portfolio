@@ -17,7 +17,7 @@ const RoomTable = ({ on, onToggle }) => {
       aria-label={on ? 'Turn the lantern off' : 'Turn the lantern on'}
       title={on ? 'Turn the lantern off' : 'Turn the lantern on'}
     >
-      <svg viewBox="0 0 240 280" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <svg viewBox="0 -26 240 306" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <linearGradient id={id('woodTop')} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="#8a6038" />
@@ -136,8 +136,10 @@ const RoomTable = ({ on, onToggle }) => {
           <circle cx="62" cy="146" r="2.6" fill="none" stroke="#c8a96a" strokeOpacity="0.65" strokeWidth="1.1" />
         </g>
 
-        {/* lantern halo */}
-        <circle
+        {/* enlarged lantern */}
+        <g transform="translate(138 176) scale(1.3) translate(-138 -176)">
+          {/* lantern halo */}
+          <circle
           className="lamp-bulb-glow"
           cx="138"
           cy="108"
@@ -203,6 +205,7 @@ const RoomTable = ({ on, onToggle }) => {
         <path d="M 120 165 H 156 L 166 176 H 110 Z" fill={`url(#${id('brass')})`} />
         <rect x="108" y="175" width="60" height="5" rx="2.5" fill="#5a421e" />
         <rect x="122" y="166" width="32" height="2" rx="1" fill="rgba(255, 244, 214, 0.35)" />
+        </g>
       </svg>
     </button>
   )

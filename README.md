@@ -1,20 +1,23 @@
 # Shehzada Ather — Cinematic MERN Portfolio
 
-A full-stack personal portfolio for **Shehzada Ather** (Web Developer & BSIT Student, Lahore, Pakistan) with a cinematic animated intro, a live projects wall, a contact form, and a private admin panel with visitor analytics.
+A full-stack personal portfolio for **Shehzada Ather** (Web Developer & BSIT Student, Lahore, Pakistan) with a playable castle-chamber landing page, a pixel cat meltdown that flips through the multiverse, a brick-wall projects gallery, a contact form, and a private admin panel with visitor and cat analytics.
 
 Repo: [github.com/shehzadaathertanveer/Portfolio](https://github.com/shehzadaathertanveer/Portfolio)
 
 ## ✨ Highlights
 
-- **Pixel cursor glow** — a canvas trail of pixel particles + soft glow that follows your cursor.
-- **Luna the cat** — sleeping on the landing page. Hover or tap her and she wakes up (`mrrp!`), jumps at the screen, and shatters it.
-- **Glass shatter** — canvas-generated radial glass shards, shockwave and a wild pixel burst at the impact point.
-- **The white path** — a glowing path appears out of the dark and Luna runs up it into the distance, leading to a whiteout.
-- **Projects wall** — frames of your projects sliding left/right in alternating marquee rows with hover-pause, floating motion and click-to-open links (live demo / repo).
-- **Contact den** — Luna guides visitors to the contact section with your info, socials (GitHub, LinkedIn, email, phone) and a live message form.
-- **Admin panel** (`/admin`) — JWT-protected dashboard to add/edit/delete projects, read/mark/delete messages, and track visitors (total visits, unique visitors, today's visits and a 7-day bar chart).
-- **Performance-minded** — GPU-friendly transforms, capped canvas particle counts, DPR capped at 2, and a full `prefers-reduced-motion` fallback that skips straight to the portfolio.
-- **Mobile friendly** — tap Luna to wake her; responsive layout on small screens.
+- **Castle chamber landing page** — no intro copy, just playable objects: a gothic casement window, velvet curtains on brass rods, a carved table with a brass lantern, the house banner, and Luna the pixel cat asleep on the stone sill (her tail hangs off the sill and sways while she dreams).
+  - **Live lighting** — the lantern, the window sashes and how far the curtains are drawn each feed into the room light. Lantern off dims the room, opening the window spills in cool moonlight, closing the curtains blocks it. Darkest state stays readable, never pitch black.
+  - **Curtains** — hover makes a small local bend in the velvet; drag slides a panel between its rod end and the centre stop (clamped, never leaves the rod). Coverage is reported back to the lighting.
+  - **Window** — click the sashes to swing the casement open or shut.
+  - **Lamp** — click the table/lantern to toggle it. The table itself stays perfectly still.
+- **Luna's meltdown** — click her on the sill: sleepy yawn + stretch → open eyes, angry glare → leap at the screen → wild RGB glitch chaos + canvas glass shatter → 4 faster and faster reality flips between the intro page and the projects page → screen-wide white **BOOM** → the real site arrives.
+- **Revealed portfolio** — intro hero (with Luna's portrait card), brick-wall projects gallery with lightbox, "Follow the cat" guide banner, contact section and footer.
+- **Feed Luna** — the floating **Feed Luna** button hands you a pixel treat that follows your cursor. Luna chases it wherever you move; click (or tap) to drop the treat, she runs over, eats it and the feed is counted. Escape cancels. The wandering pixel cat hides while the game runs.
+- **Admin studio** (`/studio-7f3a9c`) — JWT-protected dashboard with visitor insights, project CRUD, message inbox, and a **Luna** tab: rename the cat across the whole site and see feed stats (total treats, unique feeders, today, 7-day bar chart).
+- **Global pixel companion** — a small procedural, Bayer-dithered ginger cat wanders the bottom of the revealed site (canvas-painted, no image assets). Drag her around if you catch her.
+- **Performance & accessibility** — GPU-friendly transforms, capped canvas particle counts, DPR capped at 2, full `prefers-reduced-motion` path that skips straight to the revealed portfolio, keyboard-operable cat and focus-visible styles.
+- **Fully responsive** — verified from 360 px phones to 1440 px desktops without horizontal overflow.
 
 ## 🗂 Project Structure
 
@@ -23,31 +26,34 @@ PORTFOLIO/
 ├── backend/
 │   ├── src/
 │   │   ├── config/          # env.js, db.js
-│   │   ├── controllers/     # auth, project, contact, visit
+│   │   ├── controllers/     # auth, project, contact, visit, setting, feed
 │   │   ├── middleware/      # asyncHandler, auth (JWT), validate, notFound, errorHandler
-│   │   ├── models/          # Project, Message, Visit (Mongoose)
-│   │   ├── routes/          # auth, project, contact, visit, index
+│   │   ├── models/          # Project, Message, Visit, Setting, Feed (Mongoose)
+│   │   ├── routes/          # auth, project, contact, visit, setting, feed, index
 │   │   ├── scripts/         # seedProjects.js (6 sample projects)
-│   │   ├── services/        # project, contact, visit (data logic)
+│   │   ├── services/        # project, contact, visit, setting, feed (data logic)
 │   │   ├── utils/           # ApiError, ApiResponse
 │   │   ├── app.js           # Express app
 │   │   └── server.js        # bootstrap + graceful shutdown
 │   ├── .env.example
 │   └── package.json
 └── frontend/
+    ├── public/favicon.svg   # SA monogram + pixel cat
     ├── src/
     │   ├── api/             # axiosClient (auth header + error normalization)
     │   ├── components/
-    │   │   ├── admin/       # AdminLogin, AdminDashboard, ProjectManager, ProjectForm, MessageInbox, VisitStats
+    │   │   ├── admin/       # AdminLogin, AdminDashboard, ProjectManager, ProjectForm, MessageInbox, VisitStats, LunaPanel
     │   │   ├── common/      # Button, Loader
-    │   │   ├── experience/  # GlassCursor, IntroScene, PixelCat, ShatterCanvas, PathScene
+    │   │   ├── experience/  # RoomScene, CastleBackdrop, CastleWindow, CastleBanner, Curtain, RoomTable, PixelLuna, ShatterCanvas, GlitchChaos, WorldFlip, BoomFlash, FeedCat, GlassCursor
     │   │   ├── layout/      # Navbar, Footer
-    │   │   ├── projects/    # ProjectFrame
-    │   │   └── sections/    # ProjectsWall, CatGuide, ContactSection
+    │   │   ├── projects/    # BrickWall, ProjectArtwork, ProjectFrame, ProjectLightbox
+    │   │   ├── sections/    # IntroHero, ProjectsWall, CatGuide, ContactSection
+    │   │   └── MicroPixelGingerCat.jsx
+    │   ├── context/         # CatContext (shared cat name + refresh)
     │   ├── hooks/           # useIntroSequence, useVisitTracker, usePointerTracker, useProjects, useContactForm
     │   ├── pages/           # Experience.jsx, NotFound.jsx, admin/AdminPage.jsx
     │   ├── routes/          # AppRoutes.jsx
-    │   ├── services/        # auth, project, contact, visit
+    │   ├── services/        # auth, project, contact, visit, setting, feed
     │   ├── utils/           # constants.js, random.js, visitor.js
     │   └── index.css        # Tailwind v4 + all keyframe animations
     └── package.json
@@ -89,38 +95,62 @@ Vite proxies `/api/*` to `http://localhost:5000`.
 
 ### Admin panel
 
-Open `http://localhost:5173/admin` and sign in with the `ADMIN_USERNAME` / `ADMIN_PASSWORD` from `backend/.env` (defaults: `admin` / `ather-admin-2026`). **Change the password and JWT secret before deploying.**
+Open `http://localhost:5173/studio-7f3a9c` and sign in with the `ADMIN_USERNAME` / `ADMIN_PASSWORD` from `backend/.env` (defaults: `admin` / `ather-admin-2026`). **Change the password and JWT secret before deploying.** The public site never links to or mentions the studio path.
 
 ## 🔌 API Endpoints
 
-| Method | Endpoint                  | Auth   | Description                               |
-| ------ | ------------------------- | ------ | ----------------------------------------- |
-| GET    | `/api/health`             | Public | Health check                              |
-| POST   | `/api/auth/login`         | Public | Admin login → JWT                         |
-| GET    | `/api/auth/me`            | Admin  | Validate current token                    |
-| GET    | `/api/projects`           | Public | List projects (`?featured=true`)          |
-| GET    | `/api/projects/:id`       | Public | Get one project                           |
-| POST   | `/api/projects`           | Admin  | Create a project                          |
-| PUT    | `/api/projects/:id`       | Admin  | Update a project                          |
-| DELETE | `/api/projects/:id`       | Admin  | Delete a project                          |
-| POST   | `/api/contact`            | Public | Send a contact message                    |
-| GET    | `/api/contact`            | Admin  | List messages                             |
-| PATCH  | `/api/contact/:id/read`   | Admin  | Mark a message as read                    |
-| DELETE | `/api/contact/:id`        | Admin  | Delete a message                          |
-| POST   | `/api/visits`             | Public | Track a visit (visitorId, path, referrer) |
-| GET    | `/api/visits/stats`       | Admin  | Total/unique/today visits + last 7 days   |
+| Method | Endpoint                  | Auth   | Description                                            |
+| ------ | ------------------------- | ------ | ------------------------------------------------------ |
+| GET    | `/api/health`             | Public | Health check                                           |
+| POST   | `/api/auth/login`         | Public | Admin login → JWT                                      |
+| GET    | `/api/auth/me`            | Admin  | Validate current token                                 |
+| GET    | `/api/projects`           | Public | List projects (`?featured=true`)                       |
+| GET    | `/api/projects/:id`       | Public | Get one project                                        |
+| POST   | `/api/projects`           | Admin  | Create a project                                       |
+| PUT    | `/api/projects/:id`       | Admin  | Update a project                                       |
+| DELETE | `/api/projects/:id`       | Admin  | Delete a project                                       |
+| POST   | `/api/contact`            | Public | Send a contact message                                 |
+| GET    | `/api/contact`            | Admin  | List messages                                          |
+| PATCH  | `/api/contact/:id/read`   | Admin  | Mark a message as read                                 |
+| DELETE | `/api/contact/:id`        | Admin  | Delete a message                                       |
+| POST   | `/api/visits`             | Public | Track a visit (visitorId, path, referrer)              |
+| GET    | `/api/visits/stats`       | Admin  | Total/unique/today visits + last 7 days                |
+| GET    | `/api/settings`           | Public | Site settings (currently `{ catName }`)                |
+| PUT    | `/api/settings`           | Admin  | Rename the cat (`catName`, 1–24 chars)                 |
+| POST   | `/api/feeds`              | Public | Record a treat fed to Luna (`visitorId`)               |
+| GET    | `/api/feeds/stats`        | Admin  | Total/unique/today feeds + last 7 days                 |
 
-Responses follow `{ success, message, data }`; errors return `{ success: false, message, errors }`.
+Responses follow `{ statusCode, success, message, data }`; errors return `{ success: false, message, errors }`.
 
 ## 🎨 Things to Personalize
 
 - **Contact details & socials:** `frontend/src/utils/constants.js` (`PROFILE` — email, phone, LinkedIn, GitHub, location).
 - **Projects:** add/edit them from the admin panel, or update and re-run `backend/src/scripts/seedProjects.js`.
 - **Project links in seed data:** the seeded sample projects point to `example.com` / placeholder repos — replace them with your real work.
-- **Cat name:** `CAT_NAME` in `frontend/src/utils/constants.js`.
+- **Cat name:** open the studio → **Luna** tab and save a new name. It persists in MongoDB (`Setting.catName`) and updates the castle chamber, intro hero, guide banner, contact confirmation, feed game and 404 page. `DEFAULT_CAT_NAME` in `frontend/src/utils/constants.js` is only the fallback.
 
-## 🧠 How Visitor Tracking Works
+## 🧠 How the Details Work
 
-- On the first load of the public portfolio in a browser session, the frontend sends a visit to `POST /api/visits` with a persistent anonymous `visitorId` stored in `localStorage` (so reloads in the same session are not double-counted, and returning visitors are counted as unique).
-- The admin dashboard polls `GET /api/visits/stats` and shows total visits, unique visitors, today's visits, and a 7-day bar chart.
-- Tracking is fire-and-forget: if the backend is unreachable, the portfolio experience is unaffected.
+### Intro sequence (`frontend/src/hooks/useIntroSequence.js`)
+
+`INTRO → YAWN (1500 ms) → ANGRY (850 ms) → ATTACK (850 ms) → CHAOS (3000 ms) → WORLDS (8 flips: 480, 480, 350, 350, 250, 250, 170, 170 ms alternating intro/projects worlds) → BOOM (850 ms) → REVEAL`
+
+- `sa_intro_done=1` is stored in `sessionStorage` on REVEAL so reloads in the same tab skip straight to the site.
+- **Replay intro** in the footer clears that flag and returns to the castle chamber.
+- **Reduced motion:** the sequence starts at REVEAL and never plays the meltdown. After an explicit replay, the quiet room is shown and clicking Luna hands straight over to the revealed page.
+
+### Room lighting
+
+`frontend/src/components/experience/RoomScene.jsx` derives three levels from the playable objects and exposes them as CSS variables:
+
+- `lampLevel = lampOn ? 1 : 0`
+- `curtainTransmit = 1 - 0.88 × curtainCoverage` (coverage per side reported by `Curtain`)
+- `windowLight = (windowOpen ? 1 : 0.22) × curtainTransmit`
+- `roomLevel = clamp(0.2 + 0.5 × lampLevel + 0.34 × windowLight, 0.18, 1)`, with `darkness = 1 - roomLevel`
+
+`.room-dark-veil`, `.room-light-window` and `.room-light-lamp` render the result: the veil keeps the darkest state dark but still readable.
+
+### Visitor & feed tracking
+
+- On first load per browser session, the frontend posts to `POST /api/visits` with an anonymous `visitorId` stored in `localStorage` (`sa_visitor_id`). Fire-and-forget — analytics never block the UI.
+- Feeding Luna posts `{ visitorId }` to `POST /api/feeds` once she eats the dropped treat. The studio's **Luna** tab shows total feeds, unique feeders, today's feeds and a 7-day chart alongside the existing visitor insights.

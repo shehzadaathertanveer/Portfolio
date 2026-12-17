@@ -205,8 +205,12 @@ export default function MicroPixelGingerCat({
       }
     }
 
+    const isHidden = () =>
+      document.documentElement.dataset.roomIntro === 'true' ||
+      document.documentElement.dataset.feeding === 'true'
+
     const refreshPointerEvents = () => {
-      if (document.documentElement.dataset.roomIntro === 'true') {
+      if (isHidden()) {
         hoverActive = false
         canvas.style.opacity = '0'
         canvas.style.pointerEvents = 'none'
@@ -569,7 +573,7 @@ export default function MicroPixelGingerCat({
     }
 
     const onPointerDown = (event) => {
-      if (document.documentElement.dataset.roomIntro === 'true') return
+      if (isHidden()) return
       if (event.button !== undefined && event.button !== 0 && event.pointerType === 'mouse') return
       if (isDragging) return
       if (!inCat(event.clientX, event.clientY)) return
@@ -640,8 +644,8 @@ export default function MicroPixelGingerCat({
       const dt = Math.min((now - lastNow) / 1000, 0.05)
       lastNow = now
 
-      // Stay hidden and idle while the castle intro owns the screen.
-      if (document.documentElement.dataset.roomIntro === 'true') {
+      // Stay hidden and idle while the castle intro (or a feeding game) owns the screen.
+      if (isHidden()) {
         hoverActive = false
         hoverEnergy = 0
         if (canvas.style.opacity !== '0') refreshPointerEvents()

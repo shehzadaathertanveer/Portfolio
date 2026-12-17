@@ -97,13 +97,26 @@ const buildBraidPath = (amp, bendY) => {
  * Heavy castle drapery. Hovering makes the velvet bend locally toward the
  * pointer; dragging pulls the panel open or closed along the rod.
  */
-const Curtain = ({ side }) => {
+const CLOSE_FRACTION = 0.33
+const COVER_START = -0.08
+const COVER_SPAN = 0.25
+const clamp01 = (value) => Math.max(0, Math.min(1, value))
+
+/**
+ * Heavy castle drapery. Hovering makes the velvet bend locally toward the
+ * pointer; dragging pulls the panel along its rod between the open rest stop
+ * (flush with the rod ends) and the closed stop (panels meeting at the centre).
+ * The panel's overlap with the glass is reported through onCoverage so the
+ * room lighting can respond to how much of the window is curtained off.
+ */
+const Curtain = ({ side, onCoverage }) => {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '')
   const wrapRef = useRef(null)
   const stripRefs = useRef([])
   const hemRef = useRef(null)
   const fringeRef = useRef(null)
   const braidRef = useRef(null)
+  const coverageRef = useRef(0)
   const stateRef = useRef({
     open: 0,
     dragging: false,
@@ -127,14 +140,24 @@ const Curtain = ({ side }) => {
     braidRef.current?.setAttribute('d', buildBraidPath(amp, bendY))
   }, [])
 
+  const stageWidth = () => wrapRef.current?.parentElement?.getBoundingClientRect().width || 1
+
   const applyTransform = useCallback(() => {
     const el = wrapRef.current
     if (!el) return
     const { open } = stateRef.current
-    const x = dir * open
-    const tilt = dir * open * 0.012
+    const x = dir * open * stageWidth()
+    const tilt = dir * open * 1.7
     el.style.transform = `translate3d(${x.toFixed(2)}px, 0, 0) rotate(${tilt.toFixed(3)}deg)`
   }, [dir])
+
+  const reportCoverage = useCallback(() => {
+    const cover = clamp01((COVER_START - stateRef.current.open) / COVER_SPAN)
+    if (Math.abs(cover - coverageRef.current) > 0.004) {
+      coverageRef.current = cover
+      onCoverage?.(side, Number(cover.toFixed(3)))
+    }
+  }, [onCoverage, side])
 
   const tick = useCallback(
     function tickFrame() {
@@ -159,27 +182,24 @@ const Curtain = ({ side }) => {
     if (!stateRef.current.raf) stateRef.current.raf = requestAnimationFrame(tick)
   }, [tick])
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    applyTransform()
+    onCoverage?.(side, 0)
+    return () => {
       if (stateRef.current.raf) cancelAnimationFrame(stateRef.current.raf)
-    },
-    [],
-  )
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const handlePointerMove = (event) => {
     const s = stateRef.current
-    if (s.dragging) {
-      const delta = (event.clientX - s.startX) * dir
-      s.open = Math.min(78, Math.max(-126, s.startOpen + delta))
-      applyTransform()
-      return
-    }
+    if (s.dragging) return
     const rect = wrapRef.current?.getBoundingClientRect()
     if (!rect) return
     const xFrac = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width))
     const yFrac = Math.max(0.08, Math.min(0.92, (event.clientY - rect.top) / rect.height))
     const toward = (xFrac - 0.5) * 2
-    const push = (toward >= 0 ? 1 : -1) * (5 + Math.abs(toward) * 14)
+    const push = (toward >= 0 ? 1 : -1) * (3.5 + Math.abs(toward) * 10)
     s.targetAmp = side === 'right' ? -push : push
     s.targetBendY = yFrac
     kick()
@@ -203,12 +223,13 @@ const Curtain = ({ side }) => {
     s.targetAmp = 0
     wrapRef.current?.classList.add('is-dragging')
     applyTransform()
-    kick()
 
+    const width = Math.max(1, stageWidth())
     const onMove = (moveEvent) => {
-      const delta = (moveEvent.clientX - s.startX) * dir
-      s.open = Math.min(78, Math.max(-126, s.startOpen + delta))
+      const delta = ((moveEvent.clientX - s.startX) * dir) / width
+      s.open = Math.max(-CLOSE_FRACTION, Math.min(0, s.startOpen + delta))
       applyTransform()
+      reportCoverage()
     }
     const onUp = () => {
       s.dragging = false

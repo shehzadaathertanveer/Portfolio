@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import GlitchChaos from './GlitchChaos'
 
-const CRACK_MS = 180
-const EXPLODE_MS = 1700
+const CRACK_MS = 160
+const EXPLODE_MS = 2850
 const TOTAL = CRACK_MS + EXPLODE_MS
 const GRAVITY = 420
 const MAX_PARTICLES = 170
@@ -116,7 +116,7 @@ const buildLasers = (width, height, ix, iy) => {
     drift: (Math.random() - 0.5) * 2.4,
     burst: true,
   }))
-  const sweeping = Array.from({ length: 7 }, (_, i) => ({
+  const sweeping = Array.from({ length: 11 }, (_, i) => ({
     start: 70 + i * 196 + Math.random() * 80,
     duration: 340 + Math.random() * 340,
     cx: width * (0.06 + Math.random() * 0.88),

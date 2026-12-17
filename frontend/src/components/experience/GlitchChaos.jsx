@@ -112,6 +112,9 @@ const GlitchChaos = () => (
       <div className="chaos-word chaos-word--c" data-text="ERROR // 0x7F3A">
         ERROR // 0x7F3A
       </div>
+      <div className="chaos-word chaos-word--e" data-text="MULTIVERSE">
+        MULTIVERSE
+      </div>
     </div>
 
     <div className="chaos-hex">
@@ -133,6 +136,7 @@ const GlitchChaos = () => (
 
     <div className="chaos-scan" />
     <div className="chaos-tear" />
+    <div className="chaos-pulse" />
     <div className="chaos-vignette" />
     <div className="chaos-frame" />
   </div>

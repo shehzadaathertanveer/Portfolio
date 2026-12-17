@@ -1,48 +1,52 @@
-import { CAT_NAME } from '../../utils/constants'
+import { useCat } from '../../context/CatContext'
 import Button from '../common/Button'
 import { PixelLunaBadge } from '../experience/PixelLuna'
 
-const CatGuide = () => (
-  <section
-    aria-label="Follow the cat to the contact section"
-    className="relative overflow-hidden border-y border-gold/10 bg-ink-soft"
-  >
-    <div
-      className="pointer-events-none absolute inset-0"
-      aria-hidden="true"
-      style={{
-        background:
-          'radial-gradient(ellipse 40% 130% at 18% 50%, rgba(200, 169, 106, 0.1), transparent 70%), radial-gradient(ellipse 36% 120% at 86% 50%, rgba(110, 138, 190, 0.1), transparent 70%)',
-      }}
-    />
+const CatGuide = () => {
+  const { catName } = useCat()
 
-    <div className="relative z-10 mx-auto flex max-w-6xl flex-col items-center gap-7 px-5 py-10 sm:flex-row sm:justify-between sm:px-8">
-      <div className="flex flex-col items-center gap-5 text-center sm:flex-row sm:gap-7 sm:text-left">
-        <div className="relative flex h-20 w-32 shrink-0 items-end justify-center overflow-hidden rounded-2xl border border-gold/20 bg-ink/75 px-2 pb-2 shadow-[inset_0_2px_14px_rgba(0,0,0,0.6)] sm:h-24 sm:w-36">
-          <span className="pointer-events-none absolute inset-x-3 top-2 h-px bg-gold/15" aria-hidden="true" />
-          <PixelLunaBadge awake className="cat-walk h-auto w-full" />
+  return (
+    <section
+      aria-label="Follow the cat to the contact section"
+      className="relative overflow-hidden border-y border-gold/10 bg-ink-soft"
+    >
+      <div
+        className="pointer-events-none absolute inset-0"
+        aria-hidden="true"
+        style={{
+          background:
+            'radial-gradient(ellipse 40% 130% at 18% 50%, rgba(200, 169, 106, 0.1), transparent 70%), radial-gradient(ellipse 36% 120% at 86% 50%, rgba(110, 138, 190, 0.1), transparent 70%)',
+        }}
+      />
+
+      <div className="relative z-10 mx-auto flex max-w-6xl flex-col items-center gap-7 px-5 py-10 sm:flex-row sm:justify-between sm:px-8">
+        <div className="flex flex-col items-center gap-5 text-center sm:flex-row sm:gap-7 sm:text-left">
+          <div className="relative flex h-24 w-32 shrink-0 items-end justify-center overflow-hidden rounded-2xl border border-gold/20 bg-ink/75 p-2 shadow-[inset_0_2px_14px_rgba(0,0,0,0.6)] sm:h-28 sm:w-36">
+            <span className="pointer-events-none absolute inset-x-3 top-2 h-px bg-gold/15" aria-hidden="true" />
+            <PixelLunaBadge awake className="badge-luna h-full w-auto" />
+          </div>
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-gold">
+              {catName} is on the move
+            </p>
+            <p className="mt-1.5 font-serif text-2xl leading-tight text-parchment sm:text-3xl">
+              Follow her to my <span className="italic text-gold-light">contact den</span>.
+            </p>
+            <p className="mt-1.5 text-sm text-mist">
+              A message, a project idea, or just a hello — she will make sure it reaches me.
+            </p>
+          </div>
         </div>
-        <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-gold">
-            {CAT_NAME} is on the move
-          </p>
-          <p className="mt-1.5 font-serif text-2xl leading-tight text-parchment sm:text-3xl">
-            Follow her to my <span className="italic text-gold-light">contact den</span>.
-          </p>
-          <p className="mt-1.5 text-sm text-mist">
-            A message, a project idea, or just a hello — she will make sure it reaches me.
-          </p>
-        </div>
+
+        <Button as="a" href="#contact" className="group shrink-0">
+          Follow {catName}
+          <span className="inline-block transition-transform duration-300 group-hover:translate-y-0.5" aria-hidden="true">
+            ↓
+          </span>
+        </Button>
       </div>
-
-      <Button as="a" href="#contact" className="group shrink-0">
-        Follow {CAT_NAME}
-        <span className="inline-block transition-transform duration-300 group-hover:translate-y-0.5" aria-hidden="true">
-          ↓
-        </span>
-      </Button>
-    </div>
-  </section>
-)
+    </section>
+  )
+}
 
 export default CatGuide

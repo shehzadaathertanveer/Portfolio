@@ -13,7 +13,7 @@ export const PROFILE = {
   linkedin: 'https://www.linkedin.com/in/shehzada-ather',
 }
 
-export const CAT_NAME = 'Luna'
+export const DEFAULT_CAT_NAME = 'Luna'
 
 export const TOKEN_KEY = 'sa_admin_token'
 export const INTRO_KEY = 'sa_intro_done'
@@ -23,6 +23,7 @@ export const VISITOR_KEY = 'sa_visitor_id'
 export const ADMIN_PATH = '/studio-7f3a9c'
 
 export const NAV_LINKS = [
+  { label: 'Intro', href: '#intro' },
   { label: 'Projects', href: '#projects' },
   { label: 'Contact', href: '#contact' },
 ]

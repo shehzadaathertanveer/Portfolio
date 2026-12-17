@@ -1,3 +1,4 @@
+import { useCat } from '../../context/CatContext'
 import { useContactForm } from '../../hooks/useContactForm'
 import { PROFILE } from '../../utils/constants'
 import Button from '../common/Button'
@@ -69,6 +70,7 @@ const inputId = (name) => `contact-${name}`
 
 const ContactSection = () => {
   const { form, status, handleChange, handleSubmit } = useContactForm()
+  const { catName } = useCat()
 
   return (
     <section id="contact" className="relative overflow-hidden py-20 sm:py-28">
@@ -229,7 +231,7 @@ const ContactSection = () => {
                 role="status"
                 className="mt-5 rounded-xl border border-gold/35 bg-gold/[0.08] px-4 py-3 text-sm text-gold-light"
               >
-                Message delivered! Luna will make sure I read it soon.
+                Message delivered! {catName} will make sure I read it soon.
               </p>
             )}
 
