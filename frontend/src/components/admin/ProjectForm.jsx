@@ -1,15 +1,26 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { cloudinaryConfigured, uploadToCloudinary } from '../../utils/cloudinary'
+import { optimizeCloudinary } from '../../utils/images'
+
+const MAX_GALLERY = 8
 
 const toFormState = (project) => ({
   title: project?.title ?? '',
   description: project?.description ?? '',
   techStack: (project?.techStack ?? []).join(', '),
   imageUrl: project?.imageUrl ?? '',
+  images: (project?.images ?? []).join('\n'),
   liveUrl: project?.liveUrl ?? '',
   repoUrl: project?.repoUrl ?? '',
   featured: project?.featured ?? false,
   order: project?.order ?? 0,
 })
+
+const splitUrls = (value) =>
+  value
+    .split(/[\n,]/)
+    .map((url) => url.trim())
+    .filter(Boolean)
 
 const Field = ({ label, htmlFor, hint, className = '', children }) => (
   <div className={className}>
@@ -24,13 +35,53 @@ const Field = ({ label, htmlFor, hint, className = '', children }) => (
   </div>
 )
 
-const ProjectForm = ({ initialValues, saving, error, onSubmit, onCancel }) => {
+const ProjectForm = ({
+  initialValues,
+  saving,
+  error,
+  onSubmit,
+  onCancel,
+  starredCount = 0,
+  starLimit = 4,
+}) => {
   const [form, setForm] = useState(() => toFormState(initialValues))
+  const [uploading, setUploading] = useState(false)
+  const [uploadProgress, setUploadProgress] = useState(0)
+  const [uploadError, setUploadError] = useState(null)
+  const fileRef = useRef(null)
   const isEditing = Boolean(initialValues?.id)
 
   const handleChange = (event) => {
     const { name, value, type, checked } = event.target
     setForm((prev) => ({ ...prev, [name]: type === 'checkbox' ? checked : value }))
+  }
+
+  const handleUpload = async (event) => {
+    const files = Array.from(event.target.files ?? [])
+    if (files.length === 0) return
+    setUploading(true)
+    setUploadError(null)
+    try {
+      for (const file of files) {
+        const url = await uploadToCloudinary(file, setUploadProgress)
+        setForm((prev) => {
+          const gallery = splitUrls(prev.images)
+          const hasCover = prev.imageUrl.trim().length > 0
+          const nextGallery = hasCover ? [...gallery, url].slice(0, MAX_GALLERY) : gallery
+          return {
+            ...prev,
+            imageUrl: hasCover ? prev.imageUrl : url,
+            images: nextGallery.join('\n'),
+          }
+        })
+      }
+    } catch (err) {
+      setUploadError(err.message)
+    } finally {
+      setUploading(false)
+      setUploadProgress(0)
+      if (fileRef.current) fileRef.current.value = ''
+    }
   }
 
   const handleSubmit = (event) => {
@@ -43,12 +94,16 @@ const ProjectForm = ({ initialValues, saving, error, onSubmit, onCancel }) => {
         .map((tech) => tech.trim())
         .filter(Boolean),
       imageUrl: form.imageUrl.trim(),
+      images: splitUrls(form.images).slice(0, MAX_GALLERY),
       liveUrl: form.liveUrl.trim(),
       repoUrl: form.repoUrl.trim(),
       featured: form.featured,
       order: Number(form.order) || 0,
     })
   }
+
+  const starDisabled = !form.featured && starredCount >= starLimit
+  const galleryCount = splitUrls(form.images).length
 
   return (
     <form
@@ -105,7 +160,7 @@ const ProjectForm = ({ initialValues, saving, error, onSubmit, onCancel }) => {
         <Field
           label="Tech stack"
           htmlFor="pf-techStack"
-          hint="Comma separated, e.g. React, Node.js, MongoDB"
+          hint="Comma separated, e.g. JavaScript, Node.js, MongoDB"
           className="sm:col-span-2"
         >
           <input
@@ -114,7 +169,7 @@ const ProjectForm = ({ initialValues, saving, error, onSubmit, onCancel }) => {
             type="text"
             value={form.techStack}
             onChange={handleChange}
-            placeholder="React, Tailwind CSS, Express, MongoDB"
+            placeholder="JavaScript, Tailwind CSS, Express, MongoDB"
             className="contact-input"
           />
         </Field>
@@ -122,7 +177,7 @@ const ProjectForm = ({ initialValues, saving, error, onSubmit, onCancel }) => {
         <Field
           label="Cover image URL"
           htmlFor="pf-imageUrl"
-          hint="Optional. Leave empty for a generated editorial cover."
+          hint="Only this cover image appears on the frame. Cloudinary URLs are optimized automatically."
           className="sm:col-span-2"
         >
           <input
@@ -131,10 +186,67 @@ const ProjectForm = ({ initialValues, saving, error, onSubmit, onCancel }) => {
             type="url"
             value={form.imageUrl}
             onChange={handleChange}
-            placeholder="https://..."
+            placeholder="https://res.cloudinary.com/your-cloud/image/upload/..."
             className="contact-input"
           />
+          {form.imageUrl.trim().startsWith('http') && (
+            <span className="mt-2 block overflow-hidden rounded-lg border border-white/10 bg-ink">
+              <img
+                src={optimizeCloudinary(form.imageUrl, 700)}
+                alt="Cover preview"
+                className="aspect-[16/10] w-full object-cover"
+              />
+            </span>
+          )}
         </Field>
+
+        <Field
+          label={`Gallery images (${galleryCount}/${MAX_GALLERY})`}
+          htmlFor="pf-images"
+          hint="One image URL per line. Shown in the lightbox slider; the cover stays on the frame."
+          className="sm:col-span-2"
+        >
+          <textarea
+            id="pf-images"
+            name="images"
+            rows={3}
+            value={form.images}
+            onChange={handleChange}
+            placeholder={'https://res.cloudinary.com/your-cloud/image/upload/shot-1.png\nhttps://res.cloudinary.com/your-cloud/image/upload/shot-2.png'}
+            className="contact-input resize-y font-mono text-xs"
+          />
+        </Field>
+
+        <div className="rounded-xl border border-gold/15 bg-ink/50 p-4 sm:col-span-2">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-mist">
+                Cloudinary uploads
+              </p>
+              <p className="mt-1 text-xs text-mist/65">
+                {cloudinaryConfigured
+                  ? 'Upload shots straight to Cloudinary — they are added to the gallery (or set as cover if empty).'
+                  : 'Paste Cloudinary URLs above, or add VITE_CLOUDINARY_CLOUD_NAME and VITE_CLOUDINARY_UPLOAD_PRESET to frontend/.env to upload here.'}
+              </p>
+            </div>
+            {cloudinaryConfigured && (
+              <label className="inline-flex cursor-pointer items-center rounded-lg border border-gold/40 px-4 py-2 text-xs font-semibold text-gold-light transition-colors hover:border-gold hover:bg-gold/[0.06]">
+                {uploading ? `Uploading… ${uploadProgress}%` : 'Upload images'}
+                <input
+                  ref={fileRef}
+                  id="pf-upload"
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  onChange={handleUpload}
+                  disabled={uploading}
+                  className="sr-only"
+                />
+              </label>
+            )}
+          </div>
+          {uploadError && <p className="mt-2 text-xs text-red-300">{uploadError}</p>}
+        </div>
 
         <Field label="Live demo URL" htmlFor="pf-liveUrl">
           <input
@@ -171,10 +283,12 @@ const ProjectForm = ({ initialValues, saving, error, onSubmit, onCancel }) => {
           />
         </Field>
 
-        <div className="flex items-end pb-2">
+        <div className="flex flex-col justify-end pb-1">
           <label
             htmlFor="pf-featured"
-            className="inline-flex cursor-pointer items-center gap-2.5 text-sm text-parchment/85"
+            className={`inline-flex items-start gap-2.5 text-sm ${
+              starDisabled ? 'cursor-not-allowed text-mist/55' : 'cursor-pointer text-parchment/85'
+            }`}
           >
             <input
               id="pf-featured"
@@ -182,9 +296,17 @@ const ProjectForm = ({ initialValues, saving, error, onSubmit, onCancel }) => {
               type="checkbox"
               checked={form.featured}
               onChange={handleChange}
-              className="h-4 w-4 accent-[#c8a96a]"
+              disabled={starDisabled}
+              className="mt-0.5 h-4 w-4 accent-[#c8a96a] disabled:opacity-40"
             />
-            Feature this project on the wall
+            <span>
+              Star this project
+              <span className="mt-0.5 block text-xs text-mist/65">
+                {starDisabled
+                  ? `All ${starLimit} star slots are used — unstar another project first.`
+                  : `Starred work is flashed in the intro. ${starredCount}/${starLimit} used.`}
+              </span>
+            </span>
           </label>
         </div>
       </div>
@@ -201,7 +323,7 @@ const ProjectForm = ({ initialValues, saving, error, onSubmit, onCancel }) => {
       <div className="mt-6 flex flex-wrap gap-3">
         <button
           type="submit"
-          disabled={saving}
+          disabled={saving || uploading}
           className="inline-flex items-center justify-center rounded-lg bg-gold px-5 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-gold-light disabled:cursor-not-allowed disabled:opacity-60"
         >
           {saving ? 'Saving...' : isEditing ? 'Save Changes' : 'Create Project'}

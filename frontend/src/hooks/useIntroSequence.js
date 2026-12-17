@@ -3,39 +3,47 @@ import { INTRO_KEY } from '../utils/constants'
 
 export const PHASE = {
   INTRO: 'intro',
+  STIR: 'stir',
   STRETCH: 'stretch',
   AWAKE: 'awake',
   CLAWS: 'claws',
   ATTACK: 'attack',
   CHAOS: 'chaos',
   WORLDS: 'worlds',
-  BOOM: 'boom',
+  HALLWAY: 'hallway',
   REVEAL: 'reveal',
 }
 
 // The meltdown flips between the intro world and the projects world, four
-// cycles, each one faster than the last, before the screen blows out white.
+// cycles, each one faster than the last, before the hallway takes over.
 export const WORLD_STEPS = [480, 480, 350, 350, 250, 250, 170, 170]
 export const WORLD_CYCLES = WORLD_STEPS.length / 2
+export const WORLD_TOTAL_MS = WORLD_STEPS.reduce((sum, step) => sum + step, 0)
 
 const NEXT_PHASE = {
+  [PHASE.STIR]: PHASE.STRETCH,
   [PHASE.STRETCH]: PHASE.AWAKE,
   [PHASE.AWAKE]: PHASE.CLAWS,
   [PHASE.CLAWS]: PHASE.ATTACK,
   [PHASE.ATTACK]: PHASE.CHAOS,
   [PHASE.CHAOS]: PHASE.WORLDS,
-  [PHASE.BOOM]: PHASE.REVEAL,
+  [PHASE.HALLWAY]: PHASE.REVEAL,
 }
 
-// Wake-up story: stretch + yawn -> eyes open -> claws out -> leap at the
-// screen -> shatter + chaos (2s) -> multiverse flips -> white BOOM -> site.
+// Wake-up story (deliberately unhurried so she really wakes up):
+// stir -> slow stretch + yawn that settles back onto her paws -> looks around
+// -> claws out -> winds up and punches the window; the glass cracks, shatters
+// and whites out -> rapid flashing meltdown (flashing only, no cards) ->
+// multiverse flips -> the East Wing corridor -> the site fades in through the
+// light of the open door.
 export const PHASE_DURATIONS = {
-  [PHASE.STRETCH]: 1600,
-  [PHASE.AWAKE]: 900,
-  [PHASE.CLAWS]: 950,
-  [PHASE.ATTACK]: 800,
-  [PHASE.CHAOS]: 2000,
-  [PHASE.BOOM]: 850,
+  [PHASE.STIR]: 900,
+  [PHASE.STRETCH]: 3200,
+  [PHASE.AWAKE]: 1600,
+  [PHASE.CLAWS]: 1500,
+  [PHASE.ATTACK]: 2400,
+  [PHASE.CHAOS]: 3000,
+  [PHASE.HALLWAY]: 16500,
 }
 
 const prefersReducedMotion = () =>
@@ -53,7 +61,7 @@ export const useIntroSequence = () => {
   const [worldStep, setWorldStep] = useState(0)
 
   const wakeCat = useCallback(() => {
-    setPhase((current) => (current === PHASE.INTRO ? PHASE.STRETCH : current))
+    setPhase((current) => (current === PHASE.INTRO ? PHASE.STIR : current))
   }, [])
 
   const replay = useCallback(() => {
@@ -73,7 +81,7 @@ export const useIntroSequence = () => {
 
     if (phase === PHASE.WORLDS) {
       if (worldStep >= WORLD_STEPS.length) {
-        setPhase(PHASE.BOOM)
+        setPhase(PHASE.HALLWAY)
         return undefined
       }
       const timer = setTimeout(() => setWorldStep((step) => step + 1), WORLD_STEPS[worldStep])

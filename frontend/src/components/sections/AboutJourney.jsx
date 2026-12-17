@@ -11,7 +11,7 @@ const QUICK_FACTS = [
 const STRENGTHS = [
   {
     title: 'Responsive interfaces',
-    copy: 'Mobile-first layouts built with React, semantic HTML and modern CSS — usable from small phones up to wide desktops.',
+    copy: 'Mobile-first layouts built with modern JavaScript, semantic HTML and CSS — usable from small phones up to wide desktops.',
   },
   {
     title: 'Full-stack features',
@@ -59,7 +59,7 @@ const AboutJourney = () => (
             <p>
               I&apos;m <strong className="font-semibold text-parchment">{PROFILE.name}</strong>, a web
               developer and {PROFILE.education} based in {PROFILE.location}. I build responsive
-              front-end interfaces with React and complete web applications with Node.js, Express
+              responsive front-end interfaces and complete web applications with Node.js, Express
               and MongoDB.
             </p>
             <p>

@@ -13,6 +13,7 @@ const projectSchema = {
   description: { required: true, type: 'string', maxLength: 2000 },
   techStack: { type: 'array' },
   imageUrl: { type: 'string', maxLength: 500, pattern: urlPattern, message: 'Image URL must start with http:// or https://' },
+  images: { type: 'array' },
   liveUrl: { type: 'string', maxLength: 500, pattern: urlPattern, message: 'Live URL must start with http:// or https://' },
   repoUrl: { type: 'string', maxLength: 500, pattern: urlPattern, message: 'Repo URL must start with http:// or https://' },
   featured: { type: 'boolean' },

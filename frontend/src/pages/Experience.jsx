@@ -1,9 +1,10 @@
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import GlassCursor from '../components/experience/GlassCursor'
-import BoomFlash from '../components/experience/BoomFlash'
 import FeedCat from '../components/experience/FeedCat'
+import HauntedHallway from '../components/experience/HauntedHallway'
 import RoomScene from '../components/experience/RoomScene'
 import ShatterCanvas from '../components/experience/ShatterCanvas'
+import WindowBreak from '../components/experience/WindowBreak'
 import WorldFlip from '../components/experience/WorldFlip'
 import Footer from '../components/layout/Footer'
 import Navbar from '../components/layout/Navbar'
@@ -15,11 +16,12 @@ import ContactSection from '../components/sections/ContactSection'
 import ProjectsWall from '../components/sections/ProjectsWall'
 import { useCat } from '../context/CatContext'
 import { PHASE, useIntroSequence } from '../hooks/useIntroSequence'
-import { usePointerTracker } from '../hooks/usePointerTracker'
+import { useProjects } from '../hooks/useProjects'
 import { useVisitTracker } from '../hooks/useVisitTracker'
 
 const ROOM_PHASES = [
   PHASE.INTRO,
+  PHASE.STIR,
   PHASE.STRETCH,
   PHASE.AWAKE,
   PHASE.CLAWS,
@@ -29,17 +31,14 @@ const ROOM_PHASES = [
 const Experience = () => {
   const { phase, worldStep, wakeCat, replay } = useIntroSequence()
   const { catName } = useCat()
-  const pointer = usePointerTracker()
+  const { projects } = useProjects()
   useVisitTracker()
 
-  const getImpact = useCallback(() => {
-    const x = pointer.current.x
-    const y = pointer.current.y
-    return {
-      x: Math.min(Math.max(x, window.innerWidth * 0.1), window.innerWidth * 0.9),
-      y: Math.min(Math.max(y, window.innerHeight * 0.1), window.innerHeight * 0.9),
-    }
-  }, [pointer])
+  // Only the projects the owner starred (max 4) appear in the world flips.
+  const starredProjects = useMemo(
+    () => projects.filter((project) => project.featured).slice(0, 4),
+    [projects],
+  )
 
   const handleReplay = useCallback(() => {
     window.scrollTo({ top: 0, behavior: 'instant' })
@@ -47,7 +46,7 @@ const Experience = () => {
   }, [replay])
 
   const revealed = phase === PHASE.REVEAL
-  const siteVisible = revealed || phase === PHASE.BOOM
+  const siteVisible = revealed
   const roomVisible = ROOM_PHASES.includes(phase)
 
   useEffect(() => {
@@ -88,11 +87,17 @@ const Experience = () => {
 
       {roomVisible && <RoomScene phase={phase} onWake={wakeCat} catName={catName} />}
 
-      {phase === PHASE.CHAOS && <ShatterCanvas getImpact={getImpact} />}
+      {/* The cat punches the window and the glass cracks, shatters and whites
+          out over the room. Nothing chaotic happens until the glass is gone. */}
+      {phase === PHASE.ATTACK && <WindowBreak />}
 
-      {phase === PHASE.WORLDS && <WorldFlip step={worldStep} catName={catName} />}
+      {phase === PHASE.CHAOS && <ShatterCanvas />}
 
-      {phase === PHASE.BOOM && <BoomFlash />}
+      {phase === PHASE.WORLDS && (
+        <WorldFlip step={worldStep} catName={catName} projects={starredProjects} />
+      )}
+
+      {phase === PHASE.HALLWAY && <HauntedHallway catName={catName} />}
 
       {revealed && <FeedCat catName={catName} />}
     </>

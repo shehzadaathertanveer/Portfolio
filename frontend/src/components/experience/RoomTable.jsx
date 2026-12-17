@@ -1,11 +1,264 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 
-const CORD_MAX = 88
-const CORD_TOGGLE = 34
+const CORD_MAX = 96
+const CORD_TOGGLE = 36
 const VIEW_W = 240
 const VIEW_H = 306
+// The table SVG uses viewBox="0 -26 240 306", so view-box y maps to
+// (y + 26) / 306 of the wrap height.
+const TABLE_Y_OFFSET = 26
 const CORD_ANCHOR = { x: 166, y: 178 }
-const CORD_REST = { x: 166, y: 242 }
+const CORD_REST = { x: 166, y: 250 }
+
+// Books rest on the tabletop in the same view-box coordinates as the old
+// static stack. They can be dragged off the table and thrown to the floor.
+const TABLE_BOOKS = [
+  { id: 'burgundy', label: 'Burgundy ledger', x: 24, y: 163, w: 68, h: 13, restRot: -1.4, spin: 14 },
+  { id: 'teal', label: 'Green folio', x: 30, y: 151, w: 58, h: 12, restRot: 1.1, spin: 22 },
+  { id: 'leather', label: 'Leather pocket book', x: 38, y: 141, w: 44, h: 10, restRot: -0.8, spin: 9 },
+]
+
+const clampNum = (value, min, max) => Math.min(Math.max(value, min), max)
+
+const bookBoxStyle = ({ x, y, w, h }) => ({
+  left: `${(x / VIEW_W) * 100}%`,
+  top: `${((y + TABLE_Y_OFFSET) / VIEW_H) * 100}%`,
+  width: `${(w / VIEW_W) * 100}%`,
+  height: `${(h / VIEW_H) * 100}%`,
+})
+
+/**
+ * One draggable book. Pointer movement pulls it off the tabletop with the
+ * cursor; releasing beyond the table edge tumbles it down onto the floor
+ * where it stays for good. Releasing on the table settles it back onto its
+ * spot. The lamp table itself never moves.
+ */
+const TableBook = ({ book, wrapRef }) => {
+  const [phase, setPhase] = useState('table')
+  const [transform, setTransform] = useState({ x: 0, y: 0, rot: book.restRot })
+  const tfRef = useRef({ x: 0, y: 0, rot: book.restRot })
+  const rafRef = useRef(0)
+  const dragCleanupRef = useRef(null)
+
+  const apply = (next) => {
+    tfRef.current = next
+    setTransform(next)
+  }
+
+  const stopAnim = () => {
+    if (rafRef.current) {
+      cancelAnimationFrame(rafRef.current)
+      rafRef.current = 0
+    }
+  }
+
+  useEffect(
+    () => () => {
+      stopAnim()
+      dragCleanupRef.current?.()
+    },
+    [],
+  )
+
+  const metrics = () => {
+    const wrap = wrapRef.current
+    if (!wrap) return null
+    const rect = wrap.getBoundingClientRect()
+    if (!rect.width || !rect.height) return null
+    return {
+      rect,
+      w: rect.width,
+      h: rect.height,
+      baseCx: ((book.x + book.w / 2) / VIEW_W) * rect.width,
+      baseCy: ((book.y + book.h / 2 + TABLE_Y_OFFSET) / VIEW_H) * rect.height,
+      bookW: (book.w / VIEW_W) * rect.width,
+    }
+  }
+
+  const settleBack = (from) => {
+    stopAnim()
+    const started = performance.now()
+    const duration = 520
+    setPhase('settle')
+    const step = (now) => {
+      const t = Math.min(1, (now - started) / duration)
+      const ease = 1 - (1 - t) ** 3
+      const wobble = Math.sin(t * Math.PI * 3) * (1 - t) * 4
+      apply({
+        x: from.x * (1 - ease),
+        y: from.y * (1 - ease),
+        rot: from.rot + (book.restRot - from.rot) * ease + wobble,
+      })
+      if (t < 1) {
+        rafRef.current = requestAnimationFrame(step)
+      } else {
+        rafRef.current = 0
+        apply({ x: 0, y: 0, rot: book.restRot })
+        setPhase('table')
+      }
+    }
+    rafRef.current = requestAnimationFrame(step)
+  }
+
+  const fallToFloor = (from, to, lift) => {
+    stopAnim()
+    const started = performance.now()
+    const duration = 700
+    setPhase('falling')
+    const step = (now) => {
+      const t = Math.min(1, (now - started) / duration)
+      const glide = 1 - (1 - t) ** 2
+      const x = from.x + (to.x - from.x) * glide
+      // Gravity curve + a little upward arc from the throw velocity.
+      const y = from.y + (to.y - from.y) * t * t - lift * Math.sin(Math.PI * t) * (0.35 + 0.65 * (1 - t * 0.4))
+      const rot = from.rot + (to.rot - from.rot) * (0.25 * t + 0.75 * (1 - (1 - t) ** 2))
+      apply({ x, y, rot })
+      if (t < 1) {
+        rafRef.current = requestAnimationFrame(step)
+      } else {
+        rafRef.current = 0
+        apply({ x: to.x, y: to.y, rot: to.rot })
+        setPhase('floor')
+      }
+    }
+    rafRef.current = requestAnimationFrame(step)
+  }
+
+  const handlePointerDown = (event) => {
+    if (phase === 'floor' || phase === 'falling') return
+    if (event.pointerType === 'mouse' && event.button !== 0) return
+    const m = metrics()
+    if (!m) return
+    event.preventDefault()
+    event.stopPropagation()
+    stopAnim()
+    const start = tfRef.current
+    const drag = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      baseX: start.x,
+      baseY: start.y,
+      baseRot: start.rot,
+      lastX: event.clientX,
+      lastY: event.clientY,
+      lastT: performance.now(),
+      vx: 0,
+      vy: 0,
+      dx: 0,
+      moved: false,
+    }
+    setPhase('drag')
+
+    const onMove = (moveEvent) => {
+      if (moveEvent.pointerId !== drag.pointerId) return
+      moveEvent.preventDefault()
+      const now = performance.now()
+      const dt = Math.max(1, now - drag.lastT)
+      drag.vx = drag.vx * 0.62 + ((moveEvent.clientX - drag.lastX) / dt) * 1000 * 0.38
+      drag.vy = drag.vy * 0.62 + ((moveEvent.clientY - drag.lastY) / dt) * 1000 * 0.38
+      drag.lastX = moveEvent.clientX
+      drag.lastY = moveEvent.clientY
+      drag.lastT = now
+      const dx = moveEvent.clientX - drag.startX
+      const dy = moveEvent.clientY - drag.startY
+      drag.dx = dx
+      if (Math.abs(dx) > 2 || Math.abs(dy) > 2) drag.moved = true
+      apply({
+        x: drag.baseX + dx,
+        y: drag.baseY + dy,
+        rot: drag.baseRot + clampNum(dx * 0.16, -18, 18),
+      })
+    }
+
+    const finish = (endEvent) => {
+      if (endEvent && endEvent.pointerId !== undefined && endEvent.pointerId !== drag.pointerId) return
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', finish)
+      window.removeEventListener('pointercancel', finish)
+      dragCleanupRef.current = null
+
+      const fresh = metrics()
+      if (!fresh) {
+        settleBack(tfRef.current)
+        return
+      }
+      const current = tfRef.current
+      const cx = fresh.baseCx + current.x
+      const cy = fresh.baseCy + current.y
+      const onTable =
+        cx >= fresh.w * 0.02 &&
+        cx <= fresh.w * 0.98 &&
+        cy >= fresh.h * 0.4 &&
+        cy <= fresh.h * 0.7
+
+      if (onTable) {
+        settleBack(current)
+        return
+      }
+
+      // Released past the table edge: carry the throw's momentum and let the
+      // book tumble down to the floor, then leave it there.
+      const dir =
+        Math.abs(drag.vx) > 90 ? Math.sign(drag.vx) : drag.dx >= 0 || cx > fresh.w * 0.5 ? 1 : -1
+      let targetCx = cx + clampNum(drag.vx * 0.13, -fresh.w * 0.7, fresh.w * 0.7)
+      if (Math.abs(drag.vx) < 90) targetCx += dir * fresh.w * 0.18
+      const targetClientX = clampNum(
+        fresh.rect.left + targetCx,
+        20 + fresh.bookW / 2,
+        window.innerWidth - 20 - fresh.bookW / 2,
+      )
+      targetCx = targetClientX - fresh.rect.left
+      const floorCy = fresh.h * 0.955
+      const to = {
+        x: targetCx - fresh.baseCx,
+        y: floorCy - fresh.baseCy,
+        rot: book.restRot + dir * (360 + book.spin),
+      }
+      const lift = clampNum(-drag.vy * 0.03 + 16, 8, 96)
+      void drag.moved
+      fallToFloor(current, to, lift)
+    }
+
+    window.addEventListener('pointermove', onMove, { passive: false })
+    window.addEventListener('pointerup', finish)
+    window.addEventListener('pointercancel', finish)
+    dragCleanupRef.current = () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', finish)
+      window.removeEventListener('pointercancel', finish)
+    }
+  }
+
+  const gone = phase === 'floor' || phase === 'falling'
+  return (
+    <button
+      type="button"
+      className={`table-book table-book--${book.id} ${phase === 'drag' ? 'is-dragging' : ''} ${
+        gone ? 'is-gone' : ''
+      }`}
+      style={{
+        ...bookBoxStyle(book),
+        transform: `translate3d(${transform.x.toFixed(2)}px, ${transform.y.toFixed(2)}px, 0) rotate(${transform.rot.toFixed(2)}deg)`,
+      }}
+      aria-label={`Drag the ${book.label.toLowerCase()} off the table`}
+      title={`Drag the ${book.label.toLowerCase()} — throw it past the table edge`}
+      onClick={(event) => event.preventDefault()}
+      onPointerDown={handlePointerDown}
+      onDragStart={(event) => event.preventDefault()}
+    >
+      <span className="table-book-band" aria-hidden="true" />
+    </button>
+  )
+}
+
+const TableBooks = ({ wrapRef }) => (
+  <div className="table-books" aria-label="Books on the table">
+    {TABLE_BOOKS.map((book) => (
+      <TableBook key={book.id} book={book} wrapRef={wrapRef} />
+    ))}
+  </div>
+)
 
 /**
  * A carved gothic side table holding a brass castle lantern and a stack of
@@ -18,6 +271,7 @@ const RoomTable = ({ on, onToggle }) => {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '')
   const id = (name) => `${uid}-${name}`
 
+  const wrapRef = useRef(null)
   const svgRef = useRef(null)
   const dragRef = useRef(null)
   const offsetRef = useRef({ x: 0, y: 0 })
@@ -173,7 +427,7 @@ const RoomTable = ({ on, onToggle }) => {
   const hitEndY = beadY + uy * 18
 
   return (
-    <div className="room-table-wrap">
+    <div className="room-table-wrap" ref={wrapRef}>
       <button
         type="button"
         className="room-table"
@@ -288,25 +542,7 @@ const RoomTable = ({ on, onToggle }) => {
             style={{ opacity: on ? 1 : 0 }}
           />
 
-          {/* stack of old books */}
-          <g>
-            <rect x="24" y="163" width="68" height="13" rx="2" fill="#471220" />
-            <rect x="24" y="163" width="7" height="13" rx="2" fill="#2a0a13" />
-            <rect x="88" y="165" width="4" height="9" rx="1" fill="#e6d2a4" opacity="0.55" />
-            <line x1="36" y1="166" x2="78" y2="166" stroke="#c8a96a" strokeOpacity="0.6" strokeWidth="1.2" />
-            <line x1="36" y1="172" x2="66" y2="172" stroke="#c8a96a" strokeOpacity="0.38" strokeWidth="1.2" />
-
-            <rect x="30" y="151" width="58" height="12" rx="2" fill="#1d3a35" />
-            <rect x="30" y="151" width="6" height="12" rx="2" fill="#122622" />
-            <rect x="84" y="153" width="4" height="8" rx="1" fill="#e6d2a4" opacity="0.5" />
-            <line x1="42" y1="157" x2="74" y2="157" stroke="#c8a96a" strokeOpacity="0.5" strokeWidth="1.2" />
-
-            <rect x="38" y="141" width="44" height="10" rx="2" fill="#3c2a17" />
-            <rect x="38" y="141" width="5" height="10" rx="2" fill="#22170b" />
-            <circle cx="62" cy="146" r="2.6" fill="none" stroke="#c8a96a" strokeOpacity="0.65" strokeWidth="1.1" />
-          </g>
-
-          {/* enlarged lantern */}
+          {/* enlarged lantern (the stack of books above is now interactive) */}
           <g transform="translate(138 176) scale(1.3) translate(-138 -176)">
             {/* lantern halo */}
             <circle
@@ -397,24 +633,49 @@ const RoomTable = ({ on, onToggle }) => {
         >
           <defs>
             <linearGradient id={id('cordGold')} x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0" stopColor="#6b5028" />
-              <stop offset="0.45" stopColor="#e6d2a4" />
-              <stop offset="1" stopColor="#8a6a37" />
+              <stop offset="0" stopColor="#8a6a37" />
+              <stop offset="0.35" stopColor="#fff1c9" />
+              <stop offset="0.62" stopColor="#e6c88a" />
+              <stop offset="1" stopColor="#7a5a2c" />
             </linearGradient>
+            <radialGradient id={id('beadBig')} cx="0.34" cy="0.28" r="0.78">
+              <stop offset="0" stopColor="#fff8df" />
+              <stop offset="0.36" stopColor="#f0d391" />
+              <stop offset="0.72" stopColor="#b98f4d" />
+              <stop offset="1" stopColor="#5b411c" />
+            </radialGradient>
           </defs>
 
-          {/* anchor ring under the lantern base */}
-          <circle cx="166" cy="178" r="2.3" fill="#7a5d2e" />
-          <circle cx="165.4" cy="177.4" r="0.9" fill="rgba(255, 244, 214, 0.6)" />
+          {/* brass anchor ring under the lantern base */}
+          <circle cx="166" cy="178" r="3.6" fill="none" stroke="#24150a" strokeWidth="3.4" />
+          <circle
+            cx="166"
+            cy="178"
+            r="3.6"
+            fill="none"
+            stroke={`url(#${id('cordGold')})`}
+            strokeWidth="1.8"
+          />
+          <circle cx="164.8" cy="176.8" r="1" fill="rgba(255, 248, 226, 0.8)" />
 
-          {/* stretched string + bead, tracking the bead in any direction */}
+          {/* prominent braided string + bead, tracking the bead in any direction */}
+          <line
+            x1={CORD_ANCHOR.x}
+            y1={CORD_ANCHOR.y}
+            x2={stringEndX}
+            y2={stringEndY}
+            stroke="#120b05"
+            strokeWidth="5.6"
+            strokeLinecap="round"
+            opacity={cordLength > 6 ? 0.92 : 0}
+          />
           <line
             x1={CORD_ANCHOR.x}
             y1={CORD_ANCHOR.y}
             x2={stringEndX}
             y2={stringEndY}
             stroke={`url(#${id('cordGold')})`}
-            strokeWidth="2.3"
+            strokeWidth="3.4"
             strokeLinecap="round"
             opacity={cordLength > 6 ? 1 : 0}
           />
@@ -423,42 +684,66 @@ const RoomTable = ({ on, onToggle }) => {
             y1={dashStartY}
             x2={dashEndX}
             y2={dashEndY}
-            stroke="rgba(255, 244, 214, 0.32)"
-            strokeWidth="0.7"
-            strokeDasharray="2.2 3.4"
+            stroke="rgba(255, 248, 222, 0.85)"
+            strokeWidth="1"
+            strokeDasharray="3 3.4"
             strokeLinecap="round"
-            opacity={cordLength > 24 ? 1 : 0}
+            opacity={cordLength > 24 ? 0.9 : 0}
           />
+
+          {/* soft halo + attention ring around the bead */}
           <circle
             className="lamp-cord-glow"
             cx={beadX}
             cy={beadY}
-            r="9"
-            fill="rgba(255, 214, 130, 0.28)"
+            r="13"
+            fill="rgba(255, 214, 130, 0.3)"
             style={{ opacity: on && !dragging ? 1 : 0 }}
           />
+          {!dragging && (
+            <circle
+              className="lamp-cord-pulse"
+              cx={beadX}
+              cy={beadY}
+              r="12"
+              fill="none"
+              stroke="rgba(246, 224, 174, 0.75)"
+              strokeWidth="1.3"
+            />
+          )}
+
+          {/* big brass bead */}
+          <circle cx={beadX} cy={beadY} r="9.4" fill="#140c05" opacity="0.9" />
           <circle
             className="lamp-cord-bead"
             cx={beadX}
             cy={beadY}
-            r="5.1"
-            fill={`url(#${id('bead')})`}
+            r="7.4"
+            fill={`url(#${id('beadBig')})`}
+            stroke="rgba(255, 244, 214, 0.55)"
+            strokeWidth="0.9"
           />
-          <circle cx={beadX - 1.7} cy={beadY - 1.7} r="1.35" fill="rgba(255, 248, 226, 0.75)" />
+          <circle cx={beadX - 2.3} cy={beadY - 2.4} r="1.9" fill="rgba(255, 252, 238, 0.88)" />
+          <circle cx={beadX + 3} cy={beadY + 2.6} r="1" fill="rgba(70, 45, 14, 0.55)" />
+
+          {/* tassel hanging along the pull direction */}
           <g
             transform={`translate(${beadX.toFixed(2)} ${beadY.toFixed(2)}) rotate(${tasselAngle.toFixed(1)})`}
           >
             <path
-              d="M -4.4 4.4 H 4.4 L 6.2 13.5 Q 0 16.4 -6.2 13.5 Z"
+              d="M -5.8 5.6 H 5.8 L 8.2 17.4 Q 0 21.6 -8.2 17.4 Z"
               fill="#b28a4e"
+              stroke="#5a421e"
+              strokeWidth="0.7"
             />
             <path
-              d="M -2.4 5.4 L -3.6 13.2 M 0 5.4 L 0 14 M 2.4 5.4 L 3.6 13.2"
-              stroke="#7b5f33"
-              strokeWidth="0.8"
-              opacity="0.75"
+              d="M -3.1 6.6 L -4.5 17.2 M 0 6.6 L 0 18.4 M 3.1 6.6 L 4.5 17.2"
+              stroke="#6b4e24"
+              strokeWidth="0.9"
+              opacity="0.8"
               fill="none"
             />
+            <path d="M -5.8 5.8 H 5.8" stroke="#fff1c9" strokeWidth="0.8" opacity="0.65" />
           </g>
 
           {/* generous invisible hit area along the whole chain and around the bead */}
@@ -469,9 +754,12 @@ const RoomTable = ({ on, onToggle }) => {
             x2={hitEndX}
             y2={hitEndY}
           />
-          <circle className="lamp-cord-hit-dot" cx={beadX} cy={beadY} r="18" />
+          <circle className="lamp-cord-hit-dot" cx={beadX} cy={beadY} r="24" />
         </svg>
       </button>
+
+      {/* draggable, throwable books sitting on the tabletop */}
+      <TableBooks wrapRef={wrapRef} />
     </div>
   )
 }

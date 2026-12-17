@@ -5,8 +5,8 @@ const sampleProjects = [
   {
     title: 'Portfolio Website',
     description:
-      'This very site — a cinematic MERN portfolio with an animated cat, glass-shatter transitions, a sliding projects wall and a private admin dashboard.',
-    techStack: ['React', 'Tailwind CSS', 'Canvas', 'Node.js', 'Express', 'MongoDB'],
+      'This very site — a cinematic MERN portfolio with an animated cat, glass-shatter transitions, a royal projects gallery and a private admin dashboard.',
+    techStack: ['JavaScript', 'Tailwind CSS', 'Canvas', 'Node.js', 'Express', 'MongoDB'],
     liveUrl: 'https://example.com',
     repoUrl: 'https://github.com/shehzadaathertanveer/portfolio',
     featured: true,
@@ -16,7 +16,7 @@ const sampleProjects = [
     title: 'ShopStack E-Commerce',
     description:
       'Full-stack storefront with product catalogue, cart, Stripe checkout, order tracking and an admin dashboard for inventory.',
-    techStack: ['React', 'Redux Toolkit', 'Node.js', 'MongoDB', 'Stripe'],
+    techStack: ['JavaScript', 'Node.js', 'MongoDB', 'Stripe'],
     liveUrl: 'https://example.com',
     repoUrl: 'https://github.com/shehzadaathertanveer/shopstack',
     featured: true,
@@ -35,7 +35,7 @@ const sampleProjects = [
     title: 'DevBoard Analytics',
     description:
       'A real-time dashboard that visualises developer activity with interactive charts, filters and a dark-first responsive UI.',
-    techStack: ['React', 'Chart.js', 'Tailwind CSS', 'Express'],
+    techStack: ['JavaScript', 'Chart.js', 'Tailwind CSS', 'Express'],
     liveUrl: 'https://example.com',
     repoUrl: 'https://github.com/shehzadaathertanveer/devboard',
     featured: true,
@@ -45,7 +45,7 @@ const sampleProjects = [
     title: 'ChatterBox Realtime',
     description:
       'Socket.io chat app with rooms, typing indicators, online presence and a clean message store persisted in MongoDB.',
-    techStack: ['React', 'Socket.io', 'Node.js', 'MongoDB'],
+    techStack: ['JavaScript', 'Socket.io', 'Node.js', 'MongoDB'],
     liveUrl: 'https://example.com',
     repoUrl: 'https://github.com/shehzadaathertanveer/chatterbox',
     featured: false,
@@ -55,7 +55,7 @@ const sampleProjects = [
     title: 'PixelNotes',
     description:
       'A markdown note-taking app with tags, full-text search, keyboard shortcuts and offline-first local persistence.',
-    techStack: ['React', 'Vite', 'Tailwind CSS', 'IndexedDB'],
+    techStack: ['JavaScript', 'Tailwind CSS', 'IndexedDB'],
     liveUrl: 'https://example.com',
     repoUrl: 'https://github.com/shehzadaathertanveer/pixelnotes',
     featured: false,

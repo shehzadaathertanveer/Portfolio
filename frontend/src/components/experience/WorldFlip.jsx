@@ -1,13 +1,7 @@
 import { WORLD_CYCLES } from '../../hooks/useIntroSequence'
+import { optimizeCloudinary } from '../../utils/images'
 
-const PROJECT_PREVIEWS = [
-  { title: 'Portfolio Website', tone: 'blue' },
-  { title: 'ShopStack E-Commerce', tone: 'red' },
-  { title: 'TaskFlow API', tone: 'green' },
-  { title: 'DevConnect', tone: 'violet' },
-  { title: 'WeatherLens', tone: 'teal' },
-  { title: 'NoteKeeper', tone: 'amber' },
-]
+const TONES = ['blue', 'red', 'green', 'violet']
 
 const IntroWorld = ({ catName }) => (
   <div className="world-world world-intro">
@@ -23,76 +17,104 @@ const IntroWorld = ({ catName }) => (
       <span className="world-hire">Hire Me</span>
     </div>
     <div className="world-hero">
-      <p className="world-eyebrow">Web Developer · BSIT Student</p>
+      <p className="world-eyebrow">Full-stack developer · Lahore</p>
       <h2 className="world-title">
         Shehzada <em>Ather</em>
       </h2>
       <p className="world-copy">
-        From Lahore, Pakistan — I design and build playful, high-performance web experiences
-        that people remember.
+        I build responsive interfaces and complete web applications — from the first layout
+        to the deployed product.
       </p>
       <div className="world-actions">
-        <span className="world-btn">View the work →</span>
-        <span className="world-btn world-btn--ghost">Say hello</span>
+        <span className="world-btn">View projects →</span>
+        <span className="world-btn world-btn--ghost">Contact me</span>
       </div>
       <div className="world-facts">
         <span>Lahore, PK</span>
-        <span>MERN</span>
+        <span>Full-stack</span>
         <span>{catName}</span>
       </div>
     </div>
     <div className="world-cat-card">
-      <span className="world-cat-label">The studio cat</span>
+      <span className="world-cat-label">Studio companion</span>
       <span className="world-cat-name">{catName}</span>
       <span className="world-cat-dots">· · ·</span>
     </div>
   </div>
 )
 
-const ProjectsWorld = () => (
-  <div className="world-world world-projects">
-    <div className="world-bricks" aria-hidden="true" />
-    <div className="world-nav">
-      <span className="world-logo">
-        Shehzada <em>Ather</em>.
-      </span>
-      <span className="world-links">
-        <span>Intro</span>
-        <span>Projects</span>
-        <span>Contact</span>
-      </span>
-      <span className="world-hire">Hire Me</span>
-    </div>
-    <div className="world-wall-head">
-      <p className="world-eyebrow">The Wall</p>
-      <h2 className="world-title">
-        Step closer to <em>the work</em>.
-      </h2>
-    </div>
-    <div className="world-grid">
-      {PROJECT_PREVIEWS.map((project, index) => (
-        <div key={project.title} className={`world-frame world-frame--${project.tone}`}>
-          <span className="world-frame-no">Nº {String(index + 1).padStart(2, '0')}</span>
-          <span className="world-frame-initials">
-            {project.title
+const ProjectsWorld = ({ projects = [] }) => {
+  const list = projects.slice(0, 4)
+
+  return (
+    <div className="world-world world-projects">
+      <div className="world-bricks" aria-hidden="true" />
+      <div className="world-nav">
+        <span className="world-logo">
+          Shehzada <em>Ather</em>.
+        </span>
+        <span className="world-links">
+          <span>Intro</span>
+          <span>Projects</span>
+          <span>Contact</span>
+        </span>
+        <span className="world-hire">Hire Me</span>
+      </div>
+      <div className="world-wall-head">
+        <p className="world-eyebrow">Starred work</p>
+        <h2 className="world-title">
+          Work hung in the <em>great hall</em>.
+        </h2>
+      </div>
+      <div className={`world-grid ${list.length === 0 ? 'world-grid--empty' : ''}`}>
+        {list.length === 0 ? (
+          <div className="world-frame world-frame--blue">
+            <span className="world-frame-no">The Gallery</span>
+            <span className="world-frame-initials">SA</span>
+            <span className="world-frame-title">Selected work</span>
+          </div>
+        ) : (
+          list.map((project, index) => {
+            const title = project.title ?? 'Untitled'
+            const initials = title
               .split(' ')
               .map((word) => word[0])
               .join('')
-              .slice(0, 2)}
-          </span>
-          <span className="world-frame-title">{project.title}</span>
-        </div>
-      ))}
+              .slice(0, 2)
+              .toUpperCase()
+            return (
+              <div
+                key={project.id ?? title}
+                className={`world-frame world-frame--${TONES[index % TONES.length]}`}
+              >
+                {project.imageUrl && (
+                  <img
+                    className="world-frame-img"
+                    src={optimizeCloudinary(project.imageUrl, 640)}
+                    alt=""
+                    loading="eager"
+                  />
+                )}
+                <span className="world-frame-no">Nº {String(index + 1).padStart(2, '0')}</span>
+                {!project.imageUrl && (
+                  <span className="world-frame-initials">{initials}</span>
+                )}
+                <span className="world-frame-title">{title}</span>
+              </div>
+            )
+          })
+        )}
+      </div>
     </div>
-  </div>
-)
+  )
+}
 
 /**
  * The multiverse collapse: the screen flips between the intro world and the
- * projects world, faster every cycle. Purely decorative snapshots, so the flip
- * stays light and never touches the live page underneath.
+ * starred-projects world, faster every cycle. Purely decorative snapshots, so
+ * the flip stays light and never touches the live page underneath.
  */
-const WorldFlip = ({ step, catName }) => {
+const WorldFlip = ({ step, catName, projects = [] }) => {
   const isIntro = step % 2 === 0
   const cycle = Math.min(WORLD_CYCLES, Math.floor(step / 2) + 1)
   const speed = 1 - (cycle - 1) * 0.18
@@ -104,7 +126,7 @@ const WorldFlip = ({ step, catName }) => {
       aria-hidden="true"
     >
       <div key={step} className="worlds-stage" style={{ animationDuration: `${Math.max(0.14, speed)}s` }}>
-        {isIntro ? <IntroWorld catName={catName} /> : <ProjectsWorld />}
+        {isIntro ? <IntroWorld catName={catName} /> : <ProjectsWorld projects={projects} />}
       </div>
 
       <div key={`flash-${step}`} className="worlds-flash" />
@@ -118,7 +140,7 @@ const WorldFlip = ({ step, catName }) => {
           {String(WORLD_CYCLES).padStart(2, '0')}
         </span>
         <span>{isIntro ? 'WORLD.INTRO' : 'WORLD.PROJECTS'}</span>
-        <span className="worlds-hud-alert">MULTIVERSE COLLAPSE</span>
+        <span className="worlds-hud-alert">REALITY COLLAPSE</span>
       </div>
 
       <div className="worlds-frame" />

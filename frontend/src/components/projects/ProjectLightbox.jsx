@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import ProjectArtwork from './ProjectArtwork'
+import { CornerOrnament } from './ProjectFrame'
+import ProjectGallery from './ProjectGallery'
 
 const EXTERNAL_PROPS = { target: '_blank', rel: 'noreferrer noopener' }
 const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'
@@ -146,20 +147,21 @@ const ProjectLightbox = ({ project, index = 0, origin, onClose }) => {
         </button>
 
         <div ref={frameRef} className={frameClass} style={frameStyle} onAnimationEnd={handleFrameAnimEnd}>
-          <span className={`frame-shell ${tone}`}>
+          <span className={`frame-shell royal-frame ${tone}`}>
+            <CornerOrnament className="frame-corner frame-corner--tl" />
+            <CornerOrnament className="frame-corner frame-corner--tr" />
+            <CornerOrnament className="frame-corner frame-corner--bl" />
+            <CornerOrnament className="frame-corner frame-corner--br" />
             <span className="frame-mat">
               <span className="frame-art">
-                {primaryUrl ? (
+                <ProjectGallery project={project} index={index} priority />
+                {primaryUrl && (
                   <a
                     href={primaryUrl}
                     {...EXTERNAL_PROPS}
                     className="frame-art-link"
                     aria-label={`${liveUrl ? 'Open the live site for' : 'Open the code for'} ${title}`}
-                  >
-                    <ProjectArtwork project={project} index={index} priority />
-                  </a>
-                ) : (
-                  <ProjectArtwork project={project} index={index} priority />
+                  />
                 )}
               </span>
             </span>
@@ -169,7 +171,7 @@ const ProjectLightbox = ({ project, index = 0, origin, onClose }) => {
         <div className={`lightbox-info ${closing ? 'is-closing' : ''}`}>
           <p className="text-[10px] font-semibold uppercase tracking-[0.32em] text-gold">
             N° {number}
-            {featured ? ' · Featured' : ''}
+            {featured ? ' · ★ Starred' : ''}
           </p>
           <h3 id="lightbox-title" className="mt-2 font-serif text-3xl leading-tight text-parchment sm:text-4xl">
             {repoUrl ? (

@@ -27,6 +27,7 @@ const DREAM_MOTES = Array.from({ length: 14 }, (_, id) => ({
 
 const CAT_MOOD = {
   [PHASE.INTRO]: 'sleeping',
+  [PHASE.STIR]: 'sleeping',
   [PHASE.STRETCH]: 'stretching',
   [PHASE.AWAKE]: 'awake',
   [PHASE.CLAWS]: 'angry',
@@ -34,6 +35,7 @@ const CAT_MOOD = {
 }
 
 const CAT_BUBBLE = {
+  [PHASE.STIR]: '…',
   [PHASE.STRETCH]: 'aaaawn…',
   [PHASE.CLAWS]: 'HSSSS!',
 }
@@ -51,13 +53,23 @@ const RoomScene = ({ phase, onWake, catName = 'Luna' }) => {
   const [lampOn, setLampOn] = useState(true)
   const [cover, setCover] = useState({ left: 0, right: 0 })
 
-  const awake = phase !== PHASE.INTRO
+  const awake = phase !== PHASE.INTRO && phase !== PHASE.STIR
+  const waking = phase === PHASE.STIR
   const jumping = phase === PHASE.ATTACK
   const mood = CAT_MOOD[phase] ?? 'sleeping'
 
   // Warm the cached wake-up poses while she sleeps so phase transitions stay smooth.
   useEffect(
-    () => preloadGingerCatMoods(['stretching', 'awake', 'angry', 'leaping', 'eating']),
+    () =>
+      preloadGingerCatMoods([
+        'stretching',
+        'awake',
+        'angry',
+        'leaping',
+        'sleeping',
+        'walk',
+        'eating',
+      ]),
     [],
   )
 
@@ -71,11 +83,13 @@ const RoomScene = ({ phase, onWake, catName = 'Luna' }) => {
     const coverAvg = (cover.left + cover.right) / 2
     const lampLevel = lampOn ? 1 : 0
     const windowLight = (windowOpen ? 1 : 0.22) * (1 - 0.88 * coverAvg)
-    const roomLevel = clamp01(0.2 + 0.5 * lampLevel + 0.34 * windowLight)
+    // The lantern is the main light source, so turning it off (or shutting the
+    // curtains) makes a dramatic, clearly visible change — never pitch black.
+    const roomLevel = clamp01(0.08 + 0.66 * lampLevel + 0.32 * windowLight)
     return {
       lamp: lampLevel,
       window: Number(windowLight.toFixed(3)),
-      darkness: Number((1 - roomLevel).toFixed(3)),
+      darkness: Number(Math.min(0.88, 1 - roomLevel).toFixed(3)),
     }
   }, [cover, lampOn, windowOpen])
 
@@ -126,40 +140,6 @@ const RoomScene = ({ phase, onWake, catName = 'Luna' }) => {
         ))}
       </div>
 
-      {/* the first flickers of the meltdown as Luna leaps */}
-      {jumping && (
-        <div className="room-chaos" aria-hidden="true">
-          <span
-            className="room-chaos-bar"
-            style={{ top: '16%', height: '2.6%', '--bar-color': 'rgba(168, 85, 247, 0.75)', animationDelay: '0s' }}
-          />
-          <span
-            className="room-chaos-bar"
-            style={{ top: '38%', height: '1.6%', '--bar-color': 'rgba(255, 45, 85, 0.72)', animationDelay: '.07s' }}
-          />
-          <span
-            className="room-chaos-bar"
-            style={{ top: '57%', height: '3.4%', '--bar-color': 'rgba(57, 255, 136, 0.62)', animationDelay: '.14s' }}
-          />
-          <span
-            className="room-chaos-bar"
-            style={{ top: '81%', height: '2%', '--bar-color': 'rgba(255, 255, 255, 0.55)', animationDelay: '.21s' }}
-          />
-          <span
-            className="room-chaos-laser"
-            style={{ top: '22%', '--laser-color': '#ff2d55', '--laser-angle': '18deg', animationDelay: '.05s' }}
-          />
-          <span
-            className="room-chaos-laser"
-            style={{ top: '72%', '--laser-color': '#39ff88', '--laser-angle': '-14deg', animationDelay: '.12s' }}
-          />
-          <span
-            className="room-chaos-laser"
-            style={{ top: '48%', '--laser-color': '#b45cff', '--laser-angle': '4deg', animationDelay: '.2s' }}
-          />
-        </div>
-      )}
-
       <div className="relative z-10 mx-auto flex h-full w-full max-w-[1400px] flex-col px-5 pb-4 pt-5 sm:px-8 lg:px-10">
         <header className="relative flex shrink-0 items-center justify-between">
           <span className="font-serif text-xl leading-none text-parchment">
@@ -193,8 +173,8 @@ const RoomScene = ({ phase, onWake, catName = 'Luna' }) => {
 
               <div
                 className={`cat-actor scene-cat-actor cat-mood-${mood} ${awake ? 'cat-awake' : ''} ${
-                  stirring && !awake ? 'cat-hover' : ''
-                } ${phase === PHASE.STRETCH ? 'cat-yawn' : ''} ${
+                  stirring && !awake && !waking ? 'cat-hover' : ''
+                } ${waking ? 'cat-waking' : ''} ${phase === PHASE.STRETCH ? 'cat-yawn' : ''} ${
                   phase === PHASE.CLAWS ? 'cat-angry' : ''
                 } ${jumping ? 'cat-leap' : ''}`}
                 role="button"
@@ -255,8 +235,10 @@ const RoomScene = ({ phase, onWake, catName = 'Luna' }) => {
           <span className="hidden sm:inline">The Night Keep · Lahore</span>
           <span className="text-center" aria-live="polite">
             {phase === PHASE.INTRO
-              ? `Click ${catName} to wake her · drag the curtains`
-              : 'Drag the curtains · click the window · light the lantern'}
+              ? `Click ${catName} to wake her · pull the lantern cord`
+              : phase === PHASE.STIR || phase === PHASE.STRETCH
+                ? `${catName} is waking up…`
+                : 'Drag the curtains · click the window · pull the cord'}
           </span>
           <span className="hidden whitespace-nowrap md:inline">Tap the window · light the lantern</span>
         </footer>

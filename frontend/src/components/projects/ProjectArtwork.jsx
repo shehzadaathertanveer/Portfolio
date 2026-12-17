@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { optimizeCloudinary } from '../../utils/images'
 
 const PALETTES = [
   { from: '#14263f', to: '#0a1526', accent: '#e9d6ab', glow: 'rgba(126, 160, 220, 0.36)' },
@@ -29,9 +30,10 @@ const ProjectArtwork = ({ project, index = 0, priority = false }) => {
     return (
       <span className="poster-image-wrap">
         <img
-          src={imageUrl}
+          src={optimizeCloudinary(imageUrl, priority ? 1400 : 900)}
           alt=""
           loading={priority ? 'eager' : 'lazy'}
+          decoding="async"
           className="poster-image"
           onError={() => setFailed(true)}
         />
@@ -54,7 +56,7 @@ const ProjectArtwork = ({ project, index = 0, priority = false }) => {
       <span className="poster-grain" />
       <span className="poster-rule" />
       <span className="poster-no">N° {number}</span>
-      {featured && <span className="poster-featured">★ Featured</span>}
+      {featured && <span className="poster-featured">★ Starred</span>}
       <span className="poster-mono">{initialsFor(title)}</span>
       <span className="poster-title">{title}</span>
       {techStack.length > 0 && (

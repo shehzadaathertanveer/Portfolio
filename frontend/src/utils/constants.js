@@ -6,7 +6,7 @@ export const PROFILE = {
   education: 'BSIT Student',
   location: 'Lahore, Pakistan',
   tagline:
-    'Web developer in Lahore, Pakistan — I build responsive React interfaces and full-stack MERN applications.',
+    'Web developer in Lahore, Pakistan — I build responsive web interfaces and complete full-stack applications, from the first layout to the deployed product.',
   email: 'shehzadaather@gmail.com',
   phone: '+92 300 0000000',
   github: 'https://github.com/shehzadaathertanveer',

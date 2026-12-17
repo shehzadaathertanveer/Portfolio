@@ -47,11 +47,11 @@ const SKILL_GROUPS = [
 const SERVICES = [
   {
     title: 'Full-stack web applications',
-    copy: 'Complete MERN applications with a React front end, Express REST API, MongoDB data models, authentication and an admin area where needed.',
+    copy: 'Complete full-stack applications with a modern JavaScript front end, REST API, database models, authentication and an admin area where needed.',
   },
   {
     title: 'Front-end development',
-    copy: 'Responsive interfaces built with reusable React components, clean layout structure, clear UI states and accessible controls.',
+    copy: 'Responsive interfaces built with reusable components, clean layout structure, clear UI states and accessible controls.',
   },
   {
     title: 'Landing pages & portfolio sites',

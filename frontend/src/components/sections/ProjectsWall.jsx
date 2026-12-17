@@ -34,16 +34,16 @@ const ProjectsWall = () => {
         <div className="reveal-up mx-auto max-w-2xl text-center">
           <p className="inline-flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.34em] text-gold">
             <span className="h-px w-8 bg-gold/50" aria-hidden="true" />
-            The Wall
+            The Gallery
             <span className="h-px w-8 bg-gold/50" aria-hidden="true" />
           </p>
-          <h2 className="mt-4 font-serif text-4xl leading-[1.02] text-parchment sm:text-5xl lg:text-[3.6rem]">
-            Step closer to <span className="italic text-gold-light">the work</span>.
+          <h2 className="mt-4 text-balance font-serif text-4xl leading-[1.02] text-parchment sm:text-5xl lg:text-[3.6rem]">
+            Work hung in the <span className="italic text-gold-light">great hall</span>.
           </h2>
           <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-mist sm:text-[15px]">
-            Frames hung on brick, seen from across the room. Click a frame to step up close —
-            then click it again for the live site, or follow the name beneath it to the source
-            code.
+            Selected projects, framed like portraits. Open a frame to view the full piece —
+            its cover first, then the rest of the gallery — or step through to the live build
+            and source.
           </p>
         </div>
 

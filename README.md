@@ -11,8 +11,9 @@ Repo: [github.com/shehzadaathertanveer/Portfolio](https://github.com/shehzadaath
   - **Curtains** — hover makes a small local bend in the velvet; drag slides a panel between its rod end and the centre stop (clamped, never leaves the rod). Coverage is reported back to the lighting.
   - **Window** — click the sashes to swing the casement open or shut.
   - **Lamp** — click the table/lantern to toggle it, or grab the brass pull cord beside the lantern and drag it freely in any direction: the string stays attached, stretches, toggles the lamp once pulled past its threshold and springs back. The table itself stays perfectly still.
-- **Luna's meltdown** — click her on the sill: she wakes from her sleeping loaf with a long stretch + yawn → opens her eyes → unsheathes her claws with a hiss → leaps at the screen → wild RGB glitch chaos + canvas glass shatter (2 s) → 8 faster and faster reality flips between the intro page and the projects page → screen-wide white **BOOM** → the real site arrives.
-- **Revealed portfolio** — intro hero (with Luna's portrait card), **About** (hiring-focused summary, profile facts and core strengths), brick-wall projects gallery with lightbox, **Skills & Services** (grouped stack, services, four-step process), contact banner, contact section and footer. The sticky nav highlights the active section.
+- **Luna's meltdown** — click her on the sill: she stirs in her sleep, then wakes slowly from her sleeping loaf with a long stretch + yawn → opens her eyes → unsheathes her claws with a hiss → leaps at the screen → wild RGB glitch chaos + canvas glass shatter (2 s), flashing only the **starred projects** → 8 faster and faster reality flips between the intro page and the projects page → a spooky castle hallway where a little sheet ghost rushes the viewer and Luna chases it off → screen-wide white **BOOM** → the real site arrives.
+- **Revealed portfolio** — an editorial intro hero (with Luna's portrait card and clear hire-me positioning), **About** (profile facts and core strengths), a **royal gallery** of projects with ornate gilt frames, cover-only wall frames and a clean image slider in the lightbox, **Skills & Services** (grouped stack, services, four-step process), contact section and footer. The sticky nav highlights the active section.
+- **Starred projects** — mark up to **4** projects as starred in the studio. Only starred work appears in the intro meltdown flashes and the reality-flip snapshots. Project artwork can be a Cloudinary URL; paste URLs or upload directly with an unsigned preset. The wall frame always shows the cover only — the lightbox slider browses the full gallery (cover first).
 - **Feed Luna** — the floating **Feed Luna** button hands you a pixel treat that follows your cursor. Luna chases it wherever you move; click (or tap) to drop the treat, she runs over, munches it with big googly eyes and floating hearts, and the feed is counted. Escape cancels. The wandering pixel cat hides while the game runs.
 - **Admin studio** (`/studio-7f3a9c`) — JWT-protected dashboard with visitor insights, project CRUD, message inbox, and a **Luna** tab: rename the cat across the whole site and see feed stats (total treats, unique feeders, today, 7-day bar chart).
 - **Global pixel companion** — a small procedural, Bayer-dithered ginger cat wanders the bottom of the revealed site (canvas-painted, no image assets). Drag her around if you catch her.
@@ -45,9 +46,9 @@ PORTFOLIO/
     │   ├── components/
     │   │   ├── admin/       # AdminLogin, AdminDashboard, ProjectManager, ProjectForm, MessageInbox, VisitStats, LunaPanel
     │   │   ├── common/      # Button, Loader
-    │   │   ├── experience/  # RoomScene, CastleBackdrop, CastleWindow, CastleBanner, Curtain, RoomTable (with pull cord), GingerCat, ShatterCanvas, GlitchChaos, WorldFlip, BoomFlash, FeedCat, GlassCursor
+    │   │   ├── experience/  # RoomScene, CastleBackdrop, CastleWindow, CastleBanner, Curtain, RoomTable (with pull cord), GingerCat, ShatterCanvas, GlitchChaos, WorldFlip, HauntedHallway, BoomFlash, FeedCat, GlassCursor
     │   │   ├── layout/      # Navbar, Footer
-    │   │   ├── projects/    # BrickWall, ProjectArtwork, ProjectFrame, ProjectLightbox
+    │   │   ├── projects/    # BrickWall, ProjectArtwork, ProjectFrame, ProjectGallery, ProjectLightbox
     │   │   ├── sections/    # IntroHero, AboutJourney, ProjectsWall, SkillsToolkit, CatGuide, ContactSection
     │   │   └── MicroPixelGingerCat.jsx
     │   ├── context/         # CatContext (shared cat name + refresh)
@@ -55,7 +56,7 @@ PORTFOLIO/
     │   ├── pages/           # Experience.jsx, NotFound.jsx, admin/AdminPage.jsx
     │   ├── routes/          # AppRoutes.jsx
     │   ├── services/        # auth, project, contact, visit, setting, feed
-    │   ├── utils/           # constants.js, gingerCat.js (shared cat painter + frame cache), random.js, visitor.js
+    │   ├── utils/           # constants.js, gingerCat.js (shared cat painter + frame cache), images.js (Cloudinary), cloudinary.js, random.js, visitor.js
     │   └── index.css        # Tailwind v4 + all keyframe animations
     └── package.json
 ```
@@ -94,6 +95,8 @@ npm run dev    # http://localhost:5173
 
 Vite proxies `/api/*` to `http://localhost:5000`.
 
+Optional Cloudinary uploads in the studio project form: copy `frontend/.env.example` to `frontend/.env` and add an unsigned upload preset (`VITE_CLOUDINARY_CLOUD_NAME`, `VITE_CLOUDINARY_UPLOAD_PRESET`). Pasting Cloudinary URLs works without any env setup; image delivery is automatically optimized (`f_auto,q_auto,w_…,c_limit`).
+
 ### Admin panel
 
 Open `http://localhost:5173/studio-7f3a9c` and sign in with the `ADMIN_USERNAME` / `ADMIN_PASSWORD` from `backend/.env` (defaults: `admin` / `ather-admin-2026`). **Change the password and JWT secret before deploying.** The public site never links to or mentions the studio path.
@@ -126,7 +129,7 @@ Responses follow `{ statusCode, success, message, data }`; errors return `{ succ
 ## 🎨 Things to Personalize
 
 - **Contact details & socials:** `frontend/src/utils/constants.js` (`PROFILE` — email, phone, LinkedIn, GitHub, location).
-- **Projects:** add/edit them from the admin panel, or update and re-run `backend/src/scripts/seedProjects.js`.
+- **Projects:** add/edit them from the admin panel, or update and re-run `backend/src/scripts/seedProjects.js`. Star up to 4 projects (`featured: true`); the API rejects a 5th star with a clear 400 message. Add a cover `imageUrl` plus optional `images: [url, …]` for the lightbox slider.
 - **Project links in seed data:** the seeded sample projects point to `example.com` / placeholder repos — replace them with your real work.
 - **Cat name:** open the studio → **Luna** tab and save a new name. It persists in MongoDB (`Setting.catName`) and updates the castle chamber, intro hero, guide banner, contact confirmation, feed game and 404 page. `DEFAULT_CAT_NAME` in `frontend/src/utils/constants.js` is only the fallback.
 
@@ -134,9 +137,10 @@ Responses follow `{ statusCode, success, message, data }`; errors return `{ succ
 
 ### Intro sequence (`frontend/src/hooks/useIntroSequence.js`)
 
-`INTRO → STRETCH (1600 ms) → AWAKE (900 ms) → CLAWS (950 ms) → ATTACK (800 ms) → CHAOS (2000 ms) → WORLDS (8 flips: 480, 480, 350, 350, 250, 250, 170, 170 ms alternating intro/projects worlds) → BOOM (850 ms) → REVEAL`
+`INTRO → STIR (900 ms) → STRETCH (2700 ms) → AWAKE (1600 ms) → CLAWS (1600 ms) → ATTACK (1200 ms) → CHAOS (2000 ms) → WORLDS (8 flips: 480, 480, 350, 350, 250, 250, 170, 170 ms alternating intro/projects worlds) → HALLWAY (5600 ms) → BOOM (850 ms) → REVEAL`
 
-- **Luna's poses:** `INTRO` = sleeping loaf on the sill (breathing, tail sway, ear twitch), `STRETCH` = stretches up with a yawn, `AWAKE` = eyes open, `CLAWS` = hackles raised, claws out, hiss bubble, `ATTACK` = leap at the screen. `ShatterCanvas` is retuned to fit inside the 2000 ms chaos window.
+- **Luna's poses:** `INTRO` = sleeping loaf on the sill (breathing, tail sway, ear twitch), `STIR` = slow sleepy shuffle before waking, `STRETCH` = unhurried stretch up with a yawn (2.8 s), `AWAKE` = eyes open, `CLAWS` = hackles raised, claws out, hiss bubble, `ATTACK` = leap at the screen. `ShatterCanvas` is retuned to fit inside the 2000 ms chaos window and flashes only the starred projects.
+- **Haunted hallway:** `HauntedHallway` renders a foggy perspective stone corridor with wall sconces, lightning, a small semi-transparent white cloth ghost with black void eyes that approaches then rushes the screen, and Luna leaping in to hiss it away before the final flash hands over to `BOOM`.
 
 - `sa_intro_done=1` is stored in `sessionStorage` on REVEAL so reloads in the same tab skip straight to the site.
 - **Replay intro** in the footer clears that flag and returns to the castle chamber.
@@ -149,9 +153,9 @@ Responses follow `{ statusCode, success, message, data }`; errors return `{ succ
 - `lampLevel = lampOn ? 1 : 0`
 - `curtainTransmit = 1 - 0.88 × curtainCoverage` (coverage per side reported by `Curtain`)
 - `windowLight = (windowOpen ? 1 : 0.22) × curtainTransmit`
-- `roomLevel = clamp(0.2 + 0.5 × lampLevel + 0.34 × windowLight, 0.18, 1)`, with `darkness = 1 - roomLevel`
+- `roomLevel = 0.08 + 0.66 × lampLevel + 0.32 × windowLight`, with `darkness = min(0.88, 1 - roomLevel)`
 
-`.room-dark-veil`, `.room-light-window` and `.room-light-lamp` render the result: the veil keeps the darkest state dark but still readable.
+`.room-dark-veil`, `.room-light-window` and `.room-light-lamp` render the result: switching the lantern and closing the curtains make a clearly visible change, while the darkest state stays readable rather than pitch black.
 
 ### Visitor & feed tracking
 

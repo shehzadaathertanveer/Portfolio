@@ -20,10 +20,10 @@ export const CAT_VIEWBOX = Object.freeze({ x: 4, y: 36, width: 162, height: 132 
 // Animation specs: frame count + loop duration in seconds.
 export const CAT_ANIM = Object.freeze({
   sleeping: { frames: 10, duration: 4.6, loop: true },
-  stretching: { frames: 18, duration: 1.6, loop: false },
+  stretching: { frames: 32, duration: 3.2, loop: false },
   awake: { frames: 20, duration: 5.6, loop: true },
-  angry: { frames: 12, duration: 0.9, loop: false },
-  leaping: { frames: 6, duration: 0.36, loop: true },
+  angry: { frames: 14, duration: 1.4, loop: true },
+  leaping: { frames: 32, duration: 2.4, loop: false },
   walk: { frames: 12, duration: 0.9, loop: true },
   eating: { frames: 12, duration: 0.95, loop: true },
 })
@@ -261,16 +261,16 @@ export function createGingerCatPainter(gridSize = CAT_GRID) {
   // ----------------------------------------------------------------
   const drawStanding = (
     ctx,
-    { walking, walkPhase, time, mood, lookX, lookY, blink, claws = 0, googly = false },
+    { walking, walkPhase, time, mood, lookX, lookY, blink, claws = 0, loving = false },
   ) => {
     const angry = mood === 'angry'
     const isWalking = walking && !angry
     const bob = isWalking
       ? Math.abs(Math.sin(walkPhase)) * 2.2
-      : googly
+      : loving
         ? Math.abs(Math.sin(time * 7.4)) * 1.6
         : Math.sin(time * 1.6) * 0.7
-    const tailWag = Math.sin(time * (isWalking ? 5.2 : angry ? 6.4 : googly ? 5.6 : 2.2)) * (angry ? 5.5 : 9)
+    const tailWag = Math.sin(time * (isWalking ? 5.2 : angry ? 6.4 : loving ? 5.6 : 2.2)) * (angry ? 5.5 : 9)
 
     // Tail (puffed & raised when angry)
     ctx.save()
@@ -471,31 +471,32 @@ export function createGingerCatPainter(gridSize = CAT_GRID) {
 
     // Eyes
     const drawEye = (ex, ey, side) => {
-      if (googly) {
-        // Big googly eyes: huge white sclera with wobbling round pupils.
-        const phase = side === 'left' ? 0 : 1.7
-        const wobbleX = Math.sin(time * 7.2 + phase) * 2.2
-        const wobbleY = Math.cos(time * 5.8 + phase * 0.7) * 1.4
-        ctx.fillStyle = '#ffffff'
+      if (loving) {
+        // Affectionate heart eyes: soft rose hearts that pulse gently while
+        // she munches her treat. No googly sclera, no wobbling pupils.
+        const pulse = 1 + Math.sin(time * 6.2 + (side === 'left' ? 0 : 0.9)) * 0.075
+        ctx.save()
+        ctx.translate(ex + 0.4, ey + 0.3)
+        ctx.scale(0.95 * pulse, 0.95 * pulse)
         ctx.beginPath()
-        ctx.ellipse(ex, ey, 6.6, 6.2, 0, 0, Math.PI * 2)
+        ctx.moveTo(0, 3.7)
+        ctx.bezierCurveTo(-5.0, -0.1, -4.9, -4.9, -2.2, -5.1)
+        ctx.bezierCurveTo(-0.9, -5.2, 0, -4.2, 0, -3.1)
+        ctx.bezierCurveTo(0, -4.2, 0.9, -5.2, 2.2, -5.1)
+        ctx.bezierCurveTo(4.9, -4.9, 5.0, -0.1, 0, 3.7)
+        ctx.closePath()
+        ctx.fillStyle = '#ff5878'
         ctx.fill()
-        ctx.strokeStyle = '#4a1a06'
-        ctx.lineWidth = 1.3
+        ctx.strokeStyle = '#7d2038'
+        ctx.lineWidth = 0.95
+        ctx.lineJoin = 'round'
         ctx.stroke()
-
-        ctx.fillStyle = '#141010'
+        // catchlight
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.92)'
         ctx.beginPath()
-        ctx.arc(ex + wobbleX, ey + wobbleY, 3.35, 0, Math.PI * 2)
+        ctx.ellipse(-1.8, -2.4, 0.95, 1.3, -0.5, 0, Math.PI * 2)
         ctx.fill()
-
-        ctx.fillStyle = '#ffffff'
-        ctx.beginPath()
-        ctx.arc(ex + wobbleX - 1.15, ey + wobbleY - 1.25, 1.1, 0, Math.PI * 2)
-        ctx.fill()
-        ctx.beginPath()
-        ctx.arc(ex + wobbleX + 0.95, ey + wobbleY + 1.0, 0.55, 0, Math.PI * 2)
-        ctx.fill()
+        ctx.restore()
         return
       }
       if (blink) {
@@ -544,6 +545,17 @@ export function createGingerCatPainter(gridSize = CAT_GRID) {
       }
     }
 
+    if (loving) {
+      // Warm blush on both cheeks for a soft, smitten expression.
+      ctx.fillStyle = 'rgba(255, 132, 152, 0.42)'
+      ctx.beginPath()
+      ctx.ellipse(headX - 16, headY + 7.5, 5.4, 3.1, -0.14, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.beginPath()
+      ctx.ellipse(headX + 19, headY + 8, 5.4, 3.1, 0.12, 0, Math.PI * 2)
+      ctx.fill()
+    }
+
     drawEye(headX - 4, headY - 1, 'left')
     drawEye(headX + 11, headY - 1, 'right')
 
@@ -577,30 +589,29 @@ export function createGingerCatPainter(gridSize = CAT_GRID) {
       ctx.lineTo(noseX + 2.4, noseY + 7.4)
       ctx.closePath()
       ctx.fill()
-    } else if (googly) {
-      // Happy open mouth, chewing as she munches the treat.
-      const chew = 0.55 + 0.45 * Math.abs(Math.sin(time * 8.4))
-      ctx.fillStyle = '#4a1520'
+    } else if (loving) {
+      // Sweet little chewing mouth with a happy pink tongue — no fangs, no
+      // gawping open jaw. The chew settles and rises softly.
+      const chew = 0.5 + 0.5 * Math.sin(time * 8.8)
+      const open = 1.0 + chew * 1.5
+      ctx.fillStyle = '#5a1a26'
       ctx.beginPath()
-      ctx.ellipse(noseX + 0.4, noseY + 6.4, 4.4, 3.3 * chew, 0, 0, Math.PI * 2)
+      ctx.ellipse(noseX + 0.3, noseY + 5.1 + chew * 0.5, 3.5, open, 0, 0, Math.PI * 2)
       ctx.fill()
-      ctx.fillStyle = '#ff8b9a'
+      ctx.fillStyle = '#ff8fa0'
       ctx.beginPath()
-      ctx.ellipse(noseX + 0.4, noseY + 7.6 + chew, 2.7, 1.55 * chew, 0, 0, Math.PI * 2)
+      ctx.ellipse(noseX + 0.3, noseY + 6.2 + chew * 1.1, 2.2, Math.max(0.7, open * 0.52), 0, 0, Math.PI * 2)
       ctx.fill()
-      ctx.fillStyle = tooth
+      // Up-turned smile corners
+      ctx.strokeStyle = 'rgba(92, 34, 8, 0.8)'
+      ctx.lineWidth = 1.05
+      ctx.lineCap = 'round'
       ctx.beginPath()
-      ctx.moveTo(noseX - 2.6, noseY + 3.4)
-      ctx.lineTo(noseX - 0.8, noseY + 3.4)
-      ctx.lineTo(noseX - 1.7, noseY + 5.4)
-      ctx.closePath()
-      ctx.fill()
-      ctx.beginPath()
-      ctx.moveTo(noseX + 1.2, noseY + 3.4)
-      ctx.lineTo(noseX + 3.0, noseY + 3.4)
-      ctx.lineTo(noseX + 2.1, noseY + 5.4)
-      ctx.closePath()
-      ctx.fill()
+      ctx.moveTo(noseX - 3.8, noseY + 4.2)
+      ctx.quadraticCurveTo(noseX - 4.7, noseY + 5.3, noseX - 3.4, noseY + 5.7)
+      ctx.moveTo(noseX + 4.4, noseY + 4.2)
+      ctx.quadraticCurveTo(noseX + 5.3, noseY + 5.3, noseX + 4.0, noseY + 5.7)
+      ctx.stroke()
     } else {
       drawOmegaMouth(ctx, noseX, noseY, 0.95)
     }
@@ -797,9 +808,10 @@ export function createGingerCatPainter(gridSize = CAT_GRID) {
   const drawStretching = (ctx, { time }) => {
     const t = clamp01(time / CAT_ANIM.stretching.duration)
     const rise = smooth(0.02, 0.34, t)
-    const reach = smooth(0.06, 0.46, t)
-    const yawn = smooth(0.26, 0.44, t) * (1 - smooth(0.8, 0.98, t))
+    const reach = smooth(0.06, 0.46, t) * (1 - smooth(0.7, 0.92, t) * 0.88)
+    const yawn = smooth(0.26, 0.44, t) * (1 - smooth(0.7, 0.92, t))
     const relax = smooth(0.86, 1, t)
+    const settle = smooth(0.7, 0.93, t)
     const strain = Math.sin(t * 46) * 0.5 * yawn
     const sway = Math.sin(time * 3.1) * 1.6
 
@@ -856,8 +868,10 @@ export function createGingerCatPainter(gridSize = CAT_GRID) {
     }
 
     // ---- Body mound: rump lifts high, chest dips low, paws reach ahead ----
-    const rumpLift = 20 * rise
-    const backDip = 5 * rise
+    // As the yawn finishes she settles back over her paws so the hand-off to
+    // the standing idle pose is a smooth, continuous motion.
+    const rumpLift = 20 * rise * (1 - settle * 0.55)
+    const backDip = 5 * rise * (1 - settle * 0.35)
     ctx.fillStyle = furPattern
     ctx.beginPath()
     ctx.moveTo(45, 154)
@@ -908,7 +922,7 @@ export function createGingerCatPainter(gridSize = CAT_GRID) {
 
     // ---- Front legs stretching far forward across the sill ----
     const pawX = lerp(132, 156, reach)
-    const pawY = lerp(152.5, 153.2, reach)
+    const pawY = lerp(152.5, 153.2, reach) + settle * 1.2
     ctx.save()
     ctx.lineCap = 'round'
     // far leg
@@ -937,10 +951,10 @@ export function createGingerCatPainter(gridSize = CAT_GRID) {
     drawToes(ctx, pawX + 5, pawY + 0.4, 7.5, 2, 0.42)
     ctx.restore()
 
-    // ---- Head: tilts up and yawns ----
-    const hx = 129 + 3 * rise + strain * 0.4
-    const hy = 133 - 11.5 * rise + strain * 0.5
-    const tilt = -(0.04 + 0.16 * rise + 0.04 * yawn)
+    // ---- Head: tilts up and yawns, then levels out toward the stand pose ----
+    const hx = 129 + 3 * rise + strain * 0.4 - settle * 7
+    const hy = 133 - 11.5 * rise + strain * 0.5 - settle * 2
+    const tilt = -(0.04 + 0.16 * rise + 0.04 * yawn) * (1 - settle * 0.86)
 
     ctx.save()
     ctx.translate(hx, hy)
@@ -1057,40 +1071,172 @@ export function createGingerCatPainter(gridSize = CAT_GRID) {
   }
 
   // ----------------------------------------------------------------
+  // Window attack — crouch, wind-up, punch at ~0.9s, recoil and settle
+  // ----------------------------------------------------------------
+  const drawLeaping = (ctx, { time }) => {
+    const p = clamp01(time / CAT_ANIM.leaping.duration)
+    const crouch = smooth(0.0, 0.1, p) * (1 - smooth(0.1, 0.24, p))
+    const lunge = smooth(0.16, 0.375, p) * (1 - smooth(0.6, 0.9, p))
+    const arm = smooth(0.2, 0.375, p) * (1 - smooth(0.56, 0.82, p))
+    const strike = smooth(0.31, 0.375, p) * (1 - smooth(0.42, 0.56, p))
+    const settle = smooth(0.62, 0.92, p)
+
+    // speed streaks behind the pounce
+    const streak = lunge * (1 - settle)
+    if (streak > 0.05) {
+      ctx.save()
+      ctx.lineCap = 'round'
+      ctx.strokeStyle = `rgba(255, 232, 190, ${(0.42 * streak).toFixed(3)})`
+      ctx.lineWidth = 1.5
+      for (let i = 0; i < 4; i += 1) {
+        const y = 92 + i * 11
+        const len = 16 + i * 3
+        ctx.beginPath()
+        ctx.moveTo(54 - len - lunge * 8, y)
+        ctx.lineTo(54 - lunge * 8, y)
+        ctx.stroke()
+      }
+      ctx.restore()
+    }
+
+    ctx.save()
+    // crouch, then launch: lean the whole body around the hips
+    const pivotX = 82
+    const pivotY = 128
+    ctx.translate(pivotX, pivotY)
+    ctx.translate(0, 7 * crouch - 2 * lunge)
+    ctx.rotate(-0.05 * crouch + 0.17 * lunge)
+    ctx.scale(1 + 0.06 * crouch - 0.03 * lunge, 1 - 0.11 * crouch + 0.05 * lunge)
+    ctx.translate(-pivotX, -pivotY)
+
+    drawStanding(ctx, {
+      walking: false,
+      walkPhase: 0,
+      time,
+      mood: 'angry',
+      lookX: 1.1 * arm,
+      lookY: -0.6 * arm,
+      blink: false,
+      claws: 1,
+      loving: false,
+    })
+
+    // punching forelegs — the near paw drives forward to meet the glass
+    const drawPawArm = (reach, lift, scale, back) => {
+      const shoulder = { x: 112, y: 106 }
+      const rest = { x: 116 + 4 * reach, y: 124 - 2 * reach }
+      const hit = { x: 156 + 3 * strike, y: 86 - 2 * strike }
+      const pawX = lerp(rest.x, hit.x, reach)
+      const pawY = lerp(rest.y, hit.y, reach) - Math.sin(clamp01(reach) * Math.PI) * 10 * lift
+      const ctrlX = lerp(shoulder.x, pawX, 0.5)
+      const ctrlY = lerp(shoulder.y, pawY, 0.5) - (3.2 * reach + 5.5 * lift) * lift
+      ctx.save()
+      ctx.lineCap = 'round'
+      ctx.lineJoin = 'round'
+      ctx.strokeStyle = back ? '#c26a2c' : furPattern
+      ctx.lineWidth = 10.6 * scale
+      ctx.beginPath()
+      ctx.moveTo(shoulder.x, shoulder.y)
+      ctx.quadraticCurveTo(ctrlX, ctrlY, pawX, pawY)
+      ctx.stroke()
+
+      // cream paw mitten
+      const angle = Math.atan2(pawY - ctrlY, pawX - ctrlX)
+      ctx.translate(pawX, pawY)
+      ctx.rotate(angle)
+      ctx.fillStyle = back ? '#ecd3b4' : cream
+      ctx.beginPath()
+      ctx.ellipse(1.5 * scale, 0, 7.6 * scale, 5.6 * scale, 0, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.strokeStyle = 'rgba(120, 62, 26, 0.45)'
+      ctx.lineWidth = 0.8
+      ctx.stroke()
+
+      // claws out
+      if (reach > 0.25) {
+        const clawLen = 6.4 * clamp01((reach - 0.25) / 0.4) * scale
+        for (let i = -1; i <= 1; i += 1) {
+          ctx.beginPath()
+          ctx.moveTo(5.4 * scale, 1.4 + i * 2.1)
+          ctx.lineTo(5.4 * scale + clawLen, 2.4 + i * 3 * scale)
+          ctx.lineTo(5.4 * scale, 1.4 + i * 2.1 + 1.5 * scale)
+          ctx.closePath()
+          ctx.fillStyle = tooth
+          ctx.fill()
+        }
+      }
+      ctx.restore()
+    }
+
+    drawPawArm(arm * 0.86, 0.6, 0.86, true)
+    drawPawArm(arm, 1, 1, false)
+
+    // impact glint at the moment the paw lands
+    if (strike > 0.02) {
+      const gx = 158 + 2 * strike
+      const gy = 85 - 2 * strike
+      ctx.save()
+      ctx.translate(gx, gy)
+      ctx.strokeStyle = `rgba(255, 252, 235, ${(0.92 * strike).toFixed(3)})`
+      ctx.lineCap = 'round'
+      for (let i = 0; i < 6; i += 1) {
+        const a = (i / 6) * Math.PI * 2 + 0.4
+        const r1 = 7 + 3 * strike
+        const r2 = r1 + 5 + 5 * strike
+        ctx.lineWidth = 1.6
+        ctx.beginPath()
+        ctx.moveTo(Math.cos(a) * r1, Math.sin(a) * r1)
+        ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2)
+        ctx.stroke()
+      }
+      ctx.restore()
+    }
+
+    ctx.restore()
+  }
+
+  // ----------------------------------------------------------------
   // Public paint
   // ----------------------------------------------------------------
-  const paint = ({
-    dir = 1,
-    walking = false,
-    walkPhase = 0,
-    time = 0,
-    mood = 'awake',
-    lookX = 0,
-    lookY = 0,
-    blink = false,
-  } = {}) => {
+  const layerA = document.createElement('canvas')
+  layerA.width = gridSize
+  layerA.height = gridSize
+  const layerACtx = layerA.getContext('2d')
+  const layerB = document.createElement('canvas')
+  layerB.width = gridSize
+  layerB.height = gridSize
+  const layerBCtx = layerB.getContext('2d')
+
+  const drawPose = (ctx, opts = {}) => {
+    const {
+      dir = 1,
+      walking = false,
+      walkPhase = 0,
+      time = 0,
+      mood = 'awake',
+      lookX = 0,
+      lookY = 0,
+      blink = false,
+    } = opts
     const G = gridSize
-    offCtx.clearRect(0, 0, G, G)
-    offCtx.save()
+    ctx.clearRect(0, 0, G, G)
+    ctx.save()
 
     if (dir === -1) {
-      offCtx.translate(G, 0)
-      offCtx.scale(-1, 1)
+      ctx.translate(G, 0)
+      ctx.scale(-1, 1)
     }
 
     if (mood === 'sleeping') {
-      drawSleeping(offCtx, { time })
+      drawSleeping(ctx, { time })
     } else if (mood === 'stretching' || mood === 'yawning') {
-      drawStretching(offCtx, { time })
+      drawStretching(ctx, { time })
+    } else if (mood === 'leaping') {
+      drawLeaping(ctx, { time })
     } else {
-      const angry = mood === 'angry' || mood === 'leaping'
-      const claws =
-        mood === 'leaping'
-          ? 1
-          : mood === 'angry'
-            ? clamp01((time - 0.12) / 0.42)
-            : 0
-      drawStanding(offCtx, {
+      const angry = mood === 'angry'
+      const claws = mood === 'angry' ? clamp01((time - 0.12) / 0.42) : 0
+      drawStanding(ctx, {
         walking,
         walkPhase,
         time,
@@ -1099,11 +1245,34 @@ export function createGingerCatPainter(gridSize = CAT_GRID) {
         lookY,
         blink,
         claws,
-        googly: mood === 'eating',
+        loving: mood === 'eating',
       })
     }
 
-    offCtx.restore()
+    ctx.restore()
+  }
+
+  const paint = (opts = {}) => {
+    drawPose(offCtx, opts)
+  }
+
+  // Cross-dissolve between two poses into the offscreen buffer so cached
+  // frames can hand off from one mood to the next without a hard cut.
+  const paintBlend = (optsA, optsB, alpha = 0.5) => {
+    const G = gridSize
+    const a = clamp01(alpha)
+    drawPose(layerACtx, optsA)
+    drawPose(layerBCtx, optsB)
+    offCtx.clearRect(0, 0, G, G)
+    if (a < 1) {
+      offCtx.globalAlpha = 1 - a
+      offCtx.drawImage(layerA, 0, 0)
+    }
+    if (a > 0) {
+      offCtx.globalAlpha = a
+      offCtx.drawImage(layerB, 0, 0)
+    }
+    offCtx.globalAlpha = 1
   }
 
   /**
@@ -1156,7 +1325,7 @@ export function createGingerCatPainter(gridSize = CAT_GRID) {
     return { canvas, hitMask }
   }
 
-  return { paint, snapshot }
+  return { paint, paintBlend, snapshot }
 }
 
 // ------------------------------------------------------------------
@@ -1214,6 +1383,42 @@ export function getGingerCatFrame({ gridSize = CAT_GRID, mood = 'awake', frame =
       mood: 'awake',
       blink: time > 2.55 && time < 2.82,
     })
+  } else if (resolved === 'stretching') {
+    // Bake the hand-offs into the frames: ease out of the sleeping loaf, hold
+    // the stretch + yawn, then dissolve smoothly into the standing idle pose
+    // (the last stretch frame is identical to awake frame 0, so the phase
+    // switch has no visible pop).
+    const p = f / count
+    const stretchOpts = { dir: 1, walking: false, time, mood: 'stretching' }
+    if (p < 0.07) {
+      painter.paintBlend(
+        { dir: 1, walking: false, time: 0, mood: 'sleeping' },
+        stretchOpts,
+        smooth(0, 0.07, p),
+      )
+    } else if (p > 0.7) {
+      painter.paintBlend(
+        stretchOpts,
+        { dir: 1, walking: false, time: 0, mood: 'awake', blink: false },
+        smooth(0.7, 0.93, p),
+      )
+    } else {
+      painter.paint(stretchOpts)
+    }
+  } else if (resolved === 'angry') {
+    // Ease from the calm standing idle into the bristling claws-out hiss so
+    // the phase hand-off is a smooth blend instead of a hard pose snap.
+    const p = f / count
+    const angryOpts = { dir: 1, walking: false, time, mood: 'angry' }
+    if (p < 0.16) {
+      painter.paintBlend(
+        { dir: 1, walking: false, time: 0, mood: 'awake', blink: false },
+        angryOpts,
+        smooth(0, 0.16, p),
+      )
+    } else {
+      painter.paint(angryOpts)
+    }
   } else if (resolved === 'leaping') {
     painter.paint({ dir: 1, walking: false, time, mood: 'leaping' })
   } else {
@@ -1241,14 +1446,16 @@ export function preloadGingerCatMoods(moods = ['sleeping', 'stretching', 'awake'
 
   let cancelled = false
   let timer = 0
-  let idleId = 0
 
-  const step = (deadline) => {
-    idleId = 0
+  // Warm the cache in short time-sliced chunks on a steady timer so a click on
+  // the sleeping cat never has to paint a fresh 170×170 dithered frame
+  // mid-animation. Each chunk stays under ~7ms to avoid blocking input.
+  const step = () => {
     timer = 0
     if (cancelled) return
+    const startedAt = performance.now()
     let worked = 0
-    while (queue.length > 0 && worked < 2 && (!deadline || deadline.timeRemaining() > 4)) {
+    while (queue.length > 0 && worked < 6 && performance.now() - startedAt < 7) {
       const item = queue.shift()
       getGingerCatFrame({
         mood: item.resolved,
@@ -1262,18 +1469,13 @@ export function preloadGingerCatMoods(moods = ['sleeping', 'stretching', 'awake'
 
   const schedule = () => {
     if (cancelled) return
-    if (typeof window.requestIdleCallback === 'function') {
-      idleId = window.requestIdleCallback(step, { timeout: 1400 })
-    } else {
-      timer = window.setTimeout(() => step(null), 70)
-    }
+    timer = window.setTimeout(step, 16)
   }
 
   schedule()
 
   return () => {
     cancelled = true
-    if (idleId && typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(idleId)
     if (timer) window.clearTimeout(timer)
   }
 }

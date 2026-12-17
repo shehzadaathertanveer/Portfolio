@@ -113,6 +113,17 @@ const CastleBackdrop = () => {
           <stop offset="0" stopColor="#0a1322" stopOpacity="0.12" />
           <stop offset="1" stopColor="#04070e" stopOpacity="0.55" />
         </linearGradient>
+
+        <radialGradient id={id('torchGlow')} cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stopColor="#ffbf6a" stopOpacity="0.32" />
+          <stop offset="0.45" stopColor="#e88a3c" stopOpacity="0.12" />
+          <stop offset="1" stopColor="#e88a3c" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id={id('torchFlame')} cx="0.5" cy="0.72" r="0.62">
+          <stop offset="0" stopColor="#fff4cf" />
+          <stop offset="0.45" stopColor="#ffc46a" />
+          <stop offset="1" stopColor="#ff8a2e" />
+        </radialGradient>
       </defs>
 
       {/* stone wall */}
@@ -160,6 +171,99 @@ const CastleBackdrop = () => {
             />
           </g>
         ))}
+      </g>
+
+      {/* iron wall torches set inside the blind arches */}
+      <g>
+        {[
+          { cx: 190, flip: false },
+          { cx: 1250, flip: true },
+        ].map(({ cx, flip }) => (
+          <g key={cx} transform={`translate(${cx - 190} 0)`}>
+            <g transform={`translate(190 470) scale(${flip ? -1 : 1} 1)`}>
+              <circle
+                className="castle-torch-glow"
+                cx="0"
+                cy="-44"
+                r="180"
+                fill={`url(#${id('torchGlow')})`}
+              />
+              <rect x="-5" y="14" width="10" height="74" rx="4" fill="#120d08" />
+              <rect x="-3" y="16" width="2" height="70" fill="rgba(200,169,106,0.2)" />
+              <path
+                d="M -22 16 H 22 L 14 -2 H -14 Z"
+                fill="#5f4723"
+                stroke="#20150a"
+                strokeWidth="2.4"
+              />
+              <path d="M -16 -2 H 16" stroke="rgba(255,226,170,0.4)" strokeWidth="1.6" />
+              <g className="castle-torch-flame">
+                <path
+                  d="M 0 -52 C -15 -28 -11 -3 0 4 C 11 -3 15 -28 0 -52 Z"
+                  fill={`url(#${id('torchFlame')})`}
+                />
+                <path
+                  d="M 0 -34 C -7 -18 -6 -4 0 2 C 6 -4 7 -18 0 -34 Z"
+                  fill="#fff6de"
+                  opacity="0.9"
+                />
+              </g>
+              <g className="castle-torch-flame castle-torch-flame--b" opacity="0.75">
+                <path
+                  d="M 12 -18 C 5 -8 6 1 12 4 C 18 1 19 -8 12 -18 Z"
+                  fill="#ffb44d"
+                />
+                <path
+                  d="M -12 -14 C -18 -6 -17 2 -12 4 C -7 2 -6 -6 -12 -14 Z"
+                  fill="#ff9d3c"
+                />
+              </g>
+            </g>
+          </g>
+        ))}
+      </g>
+
+      {/* carved stone pilasters framing the hall */}
+      <g opacity="0.9">
+        {[64, 1376].map((x) => (
+          <g key={x}>
+            <rect x={x - 16} y="0" width="32" height={FLOOR_Y} fill="rgba(10,16,29,0.72)" />
+            <rect x={x - 16} y="0" width="3" height={FLOOR_Y} fill="rgba(170,196,238,0.07)" />
+            <rect x={x + 13} y="0" width="3" height={FLOOR_Y} fill="rgba(2,4,9,0.6)" />
+            {[150, 330, 510, 690].map((y) => (
+              <g key={y}>
+                <rect
+                  x={x - 24}
+                  y={y}
+                  width="48"
+                  height="16"
+                  rx="2"
+                  fill="#121c2e"
+                  stroke="rgba(170,196,238,0.09)"
+                />
+                <line
+                  x1={x - 20}
+                  y1={y + 3}
+                  x2={x + 20}
+                  y2={y + 3}
+                  stroke="rgba(200,220,250,0.1)"
+                />
+              </g>
+            ))}
+          </g>
+        ))}
+      </g>
+
+      {/* spider-silk in the high corners */}
+      <g
+        fill="none"
+        stroke="rgba(186, 206, 238, 0.11)"
+        strokeWidth="1"
+        strokeLinecap="round"
+        pointerEvents="none"
+      >
+        <path d="M 0 0 L 168 0 M 0 0 L 0 150 M 0 0 L 118 118 M 0 54 Q 58 40 108 0 M 0 104 Q 78 82 148 0 M 44 62 Q 76 68 112 54" />
+        <path d="M 1440 0 L 1272 0 M 1440 0 L 1440 150 M 1440 0 L 1322 118 M 1440 54 Q 1382 40 1332 0 M 1440 104 Q 1362 82 1292 0 M 1396 62 Q 1364 68 1328 54" />
       </g>
 
       {/* moonlight pooling around the centre, candle warmth from the left hearth */}

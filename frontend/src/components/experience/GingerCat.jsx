@@ -40,12 +40,11 @@ export default function GingerCat({
     const reducedMotion =
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const loop = spec.loop !== false && !reducedMotion
     const dpr = Math.min(window.devicePixelRatio || 1, 2)
 
     let width = 0
     let height = 0
-    let timer = 0
+    let rafId = 0
     let visible = true
     let disposed = false
     let startTime = performance.now()
@@ -90,77 +89,47 @@ export default function GingerCat({
       return true
     }
 
-    const scheduleNext = () => {
-      if (disposed || !loop) return
-      clearTimeout(timer)
-      const now = performance.now()
-      const elapsed = (now - startTime) / 1000
-      const nextIndex = Math.floor((elapsed / spec.duration) * spec.frames) + 1
-      const nextAt = startTime + (nextIndex / spec.frames) * spec.duration * 1000
-      const delay = Math.max(24, nextAt - now + 2)
-      timer = setTimeout(() => {
-        if (disposed) return
-        if (!visible || document.hidden) {
-          scheduleNext()
-          return
-        }
-        const e = (performance.now() - startTime) / 1000
-        const idx = Math.floor((e / spec.duration) * spec.frames) % spec.frames
-        if (idx !== currentFrame) drawFrame(idx)
-        scheduleNext()
-      }, delay)
-    }
-
+    // rAF-driven clock: no timer drift, no catch-up bursts after a stall, and
+    // the browser pauses it automatically in background tabs. A frame is only
+    // painted when its index actually advances.
     const paintAt = (now) => {
-      if (!loop) {
-        if (spec.loop === false && !reducedMotion) {
-          const e = (now - startTime) / 1000
-          const idx = Math.min(spec.frames - 1, Math.floor((e / spec.duration) * spec.frames))
-          if (idx !== currentFrame) drawFrame(idx)
-          if (idx < spec.frames - 1) scheduleStep()
-        } else {
-          drawFrame(0)
-        }
-        return
+      if (!visible || !width || !height) return false
+      if (reducedMotion) {
+        if (currentFrame !== 0) drawFrame(0)
+        return false
       }
-      const e = (now - startTime) / 1000
-      const idx = Math.floor((e / spec.duration) * spec.frames) % spec.frames
+      const elapsed = Math.max(0, (now - startTime) / 1000)
+      const raw = Math.floor((elapsed / spec.duration) * spec.frames)
+      if (spec.loop === false) {
+        const idx = Math.min(spec.frames - 1, raw)
+        if (idx !== currentFrame) drawFrame(idx)
+        return idx < spec.frames - 1
+      }
+      const idx = raw % spec.frames
       if (idx !== currentFrame) drawFrame(idx)
+      return true
     }
 
-    const scheduleStep = () => {
-      if (disposed || !visible || document.hidden) return
-      clearTimeout(timer)
-      const now = performance.now()
-      const e = (now - startTime) / 1000
-      const nextIndex = Math.floor((e / spec.duration) * spec.frames) + 1
-      const nextAt = startTime + (nextIndex / spec.frames) * spec.duration * 1000
-      const delay = Math.max(24, nextAt - now + 2)
-      timer = setTimeout(() => {
-        if (disposed) return
-        if (!visible || document.hidden) return
-        paintAt(performance.now())
-      }, delay)
+    const tick = (now) => {
+      if (disposed) return
+      const keepGoing = paintAt(now)
+      if (keepGoing) rafId = requestAnimationFrame(tick)
     }
 
     const restart = () => {
-      clearTimeout(timer)
+      cancelAnimationFrame(rafId)
       startTime = performance.now()
       currentFrame = -1
-      paintAt(startTime)
-      if (spec.loop !== false && !reducedMotion) scheduleNext()
-      else if (spec.loop === false && !reducedMotion) scheduleStep()
+      if (paintAt(startTime)) rafId = requestAnimationFrame(tick)
+      else if (spec.loop !== false && !reducedMotion) rafId = requestAnimationFrame(tick)
     }
 
     const resize = () => {
       if (!measure()) return
-      if (currentFrame >= 0) {
-        const idx = currentFrame
-        currentFrame = -1
-        drawFrame(idx)
-      } else {
-        paintAt(performance.now())
-      }
+      const idx = currentFrame
+      currentFrame = -1
+      if (idx >= 0) drawFrame(idx)
+      else paintAt(performance.now())
     }
 
     const observer = new ResizeObserver(resize)
@@ -171,14 +140,12 @@ export default function GingerCat({
         ? new IntersectionObserver(
             (entries) => {
               visible = entries.some((entry) => entry.isIntersecting)
-              if (visible && currentFrame < 0) paintAt(performance.now())
-              else if (
-                visible &&
-                spec.loop === false &&
-                !reducedMotion &&
-                currentFrame < spec.frames - 1
-              ) {
-                scheduleStep()
+              if (visible) {
+                // Resume the loop; paused non-loop moods continue from elapsed time.
+                cancelAnimationFrame(rafId)
+                if (paintAt(performance.now()) || (spec.loop !== false && !reducedMotion)) {
+                  rafId = requestAnimationFrame(tick)
+                }
               }
             },
             { rootMargin: '80px' },
@@ -191,7 +158,7 @@ export default function GingerCat({
 
     return () => {
       disposed = true
-      clearTimeout(timer)
+      cancelAnimationFrame(rafId)
       observer.disconnect()
       if (io) io.disconnect()
     }

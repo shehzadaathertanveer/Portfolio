@@ -18,10 +18,16 @@ const projectSchema = new mongoose.Schema(
       type: [String],
       default: [],
     },
+    // Cover image shown on the gallery frame (Cloudinary URL recommended).
     imageUrl: {
       type: String,
       trim: true,
       default: '',
+    },
+    // Extra gallery shots shown in the lightbox slider. The cover is always first.
+    images: {
+      type: [String],
+      default: [],
     },
     liveUrl: {
       type: String,

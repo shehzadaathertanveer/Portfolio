@@ -1,18 +1,23 @@
 import { useCallback, useEffect, useState } from 'react'
 import { projectService } from '../../services/projectService'
+import { optimizeCloudinary } from '../../utils/images'
 import Button from '../common/Button'
 import Loader from '../common/Loader'
 import ProjectForm from './ProjectForm'
+
+const STAR_LIMIT = 4
 
 const ProjectManager = ({ onUnauthorized }) => {
   const [projects, setProjects] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [actionError, setActionError] = useState(null)
   const [reloadKey, setReloadKey] = useState(0)
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState(null)
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState(null)
+  const starredCount = projects.filter((project) => project.featured).length
 
   const handleError = useCallback(
     (err) => {
@@ -105,6 +110,28 @@ const ProjectManager = ({ onUnauthorized }) => {
     }
   }
 
+  const handleToggleStar = async (project) => {
+    const next = !project.featured
+    setActionError(null)
+    if (next && starredCount >= STAR_LIMIT) {
+      setActionError(`You can star up to ${STAR_LIMIT} projects. Unstar one first.`)
+      return
+    }
+    try {
+      const response = await projectService.update(project.id, { featured: next })
+      const updated = response.data
+      setProjects((prev) =>
+        prev.map((item) => (item.id === project.id ? { ...item, ...(updated ?? {}), featured: next } : item)),
+      )
+    } catch (err) {
+      if (err.status === 401) {
+        onUnauthorized()
+        return
+      }
+      setActionError(err.message)
+    }
+  }
+
   return (
     <section>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
@@ -116,7 +143,9 @@ const ProjectManager = ({ onUnauthorized }) => {
             </span>
           </h2>
           <p className="mt-1 text-sm text-mist">
-            Everything here appears on your public wall in real time.
+            Everything here appears on the public wall in real time. Star up to{' '}
+            <span className="text-gold-light">{STAR_LIMIT}</span> projects to flash them through
+            the intro — <span className="text-gold-light">{starredCount}/{STAR_LIMIT}</span> starred.
           </p>
         </div>
         <Button type="button" onClick={openCreate}>
@@ -132,7 +161,25 @@ const ProjectManager = ({ onUnauthorized }) => {
           error={formError}
           onSubmit={handleSubmit}
           onCancel={closeForm}
+          starredCount={starredCount}
+          starLimit={STAR_LIMIT}
         />
+      )}
+
+      {actionError && (
+        <p
+          role="alert"
+          className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-300"
+        >
+          {actionError}
+          <button
+            type="button"
+            onClick={() => setActionError(null)}
+            className="text-xs font-semibold uppercase tracking-[0.14em] text-red-200"
+          >
+            Dismiss
+          </button>
+        </p>
       )}
 
       {loading && <Loader label="Loading projects..." />}
@@ -161,14 +208,27 @@ const ProjectManager = ({ onUnauthorized }) => {
           {projects.map((project) => (
             <li
               key={project.id}
-              className="flex flex-col gap-4 rounded-2xl border border-white/[0.08] bg-ink-card/70 p-4 backdrop-blur-sm sm:flex-row sm:items-start sm:justify-between sm:p-5"
+              className="flex flex-col gap-4 rounded-2xl border border-white/[0.08] bg-ink-card/70 p-4 sm:flex-row sm:items-start sm:justify-between sm:p-5"
             >
-              <div className="min-w-0">
+              <div className="flex min-w-0 items-start gap-4">
+                {project.imageUrl && (
+                  <img
+                    src={optimizeCloudinary(project.imageUrl, 240)}
+                    alt=""
+                    className="hidden h-16 w-24 shrink-0 rounded-lg border border-white/10 object-cover sm:block"
+                  />
+                )}
+                <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="font-serif text-xl leading-tight text-parchment">{project.title}</h3>
                   {project.featured && (
                     <span className="rounded-full border border-gold/30 bg-gold/[0.1] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-gold-light">
-                      Featured
+                      ★ Starred
+                    </span>
+                  )}
+                  {project.images?.length > 0 && (
+                    <span className="rounded-full bg-white/[0.05] px-2 py-0.5 text-[10px] text-mist">
+                      {project.images.length + (project.imageUrl ? 1 : 0)} images
                     </span>
                   )}
                   <span className="rounded-full bg-white/[0.05] px-2 py-0.5 text-[10px] text-mist">
@@ -201,9 +261,29 @@ const ProjectManager = ({ onUnauthorized }) => {
                     </a>
                   )}
                 </div>
+                </div>
               </div>
 
-              <div className="flex shrink-0 gap-2">
+              <div className="flex shrink-0 flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleToggleStar(project)}
+                  disabled={!project.featured && starredCount >= STAR_LIMIT}
+                  title={
+                    !project.featured && starredCount >= STAR_LIMIT
+                      ? `All ${STAR_LIMIT} star slots are used`
+                      : project.featured
+                        ? 'Remove from intro flashes'
+                        : 'Flash this project in the intro'
+                  }
+                  className={`rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                    project.featured
+                      ? 'border-gold/50 bg-gold/[0.12] text-gold-light hover:bg-gold/[0.18]'
+                      : 'border-white/10 text-parchment hover:border-gold/50 hover:text-gold-light'
+                  }`}
+                >
+                  {project.featured ? '★ Starred' : '☆ Star'}
+                </button>
                 <button
                   type="button"
                   onClick={() => openEdit(project)}
