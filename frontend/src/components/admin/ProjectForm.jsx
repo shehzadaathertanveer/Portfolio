@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react'
-import { cloudinaryConfigured, uploadToCloudinary } from '../../utils/cloudinary'
+import {
+  MAX_PROJECT_IMAGES,
+  uploadImagesToCloudinary,
+} from '../../utils/cloudinary'
 import { optimizeCloudinary } from '../../utils/images'
-
-const MAX_GALLERY = 8
 
 const toFormState = (project) => ({
   title: project?.title ?? '',
@@ -56,24 +57,45 @@ const ProjectForm = ({
     setForm((prev) => ({ ...prev, [name]: type === 'checkbox' ? checked : value }))
   }
 
+  const hasCover = form.imageUrl.trim().length > 0
+  const galleryCount = splitUrls(form.images).length
+  const totalImages = (hasCover ? 1 : 0) + galleryCount
+  const galleryLimit = Math.max(0, MAX_PROJECT_IMAGES - (hasCover ? 1 : 0))
+
   const handleUpload = async (event) => {
     const files = Array.from(event.target.files ?? [])
     if (files.length === 0) return
-    setUploading(true)
     setUploadError(null)
+    const remaining = MAX_PROJECT_IMAGES - totalImages
+    if (remaining <= 0) {
+      setUploadError(
+        `This project already has the maximum of ${MAX_PROJECT_IMAGES} images. Remove one before uploading another.`,
+      )
+      if (fileRef.current) fileRef.current.value = ''
+      return
+    }
+    const filesToUpload = files.slice(0, remaining)
+    const skipped = files.length - filesToUpload.length
+    setUploading(true)
     try {
-      for (const file of files) {
-        const url = await uploadToCloudinary(file, setUploadProgress)
-        setForm((prev) => {
-          const gallery = splitUrls(prev.images)
-          const hasCover = prev.imageUrl.trim().length > 0
-          const nextGallery = hasCover ? [...gallery, url].slice(0, MAX_GALLERY) : gallery
-          return {
-            ...prev,
-            imageUrl: hasCover ? prev.imageUrl : url,
-            images: nextGallery.join('\n'),
-          }
-        })
+      const urls = await uploadImagesToCloudinary(filesToUpload, setUploadProgress)
+      setForm((prev) => {
+        const gallery = splitUrls(prev.images)
+        const queue = [...urls]
+        let nextCover = prev.imageUrl.trim()
+        if (!nextCover && queue.length > 0) nextCover = queue.shift()
+        const limit = Math.max(0, MAX_PROJECT_IMAGES - (nextCover ? 1 : 0))
+        const nextGallery = [...gallery, ...queue].slice(0, limit)
+        return {
+          ...prev,
+          imageUrl: nextCover,
+          images: nextGallery.join('\n'),
+        }
+      })
+      if (skipped > 0) {
+        setUploadError(
+          `Uploaded ${filesToUpload.length} image${filesToUpload.length === 1 ? '' : 's'}; ${skipped} skipped because a project can hold up to ${MAX_PROJECT_IMAGES} images.`,
+        )
       }
     } catch (err) {
       setUploadError(err.message)
@@ -86,6 +108,8 @@ const ProjectForm = ({
 
   const handleSubmit = (event) => {
     event.preventDefault()
+    const cover = form.imageUrl.trim()
+    const limit = Math.max(0, MAX_PROJECT_IMAGES - (cover ? 1 : 0))
     onSubmit({
       title: form.title.trim(),
       description: form.description.trim(),
@@ -93,8 +117,8 @@ const ProjectForm = ({
         .split(',')
         .map((tech) => tech.trim())
         .filter(Boolean),
-      imageUrl: form.imageUrl.trim(),
-      images: splitUrls(form.images).slice(0, MAX_GALLERY),
+      imageUrl: cover,
+      images: splitUrls(form.images).slice(0, limit),
       liveUrl: form.liveUrl.trim(),
       repoUrl: form.repoUrl.trim(),
       featured: form.featured,
@@ -103,7 +127,6 @@ const ProjectForm = ({
   }
 
   const starDisabled = !form.featured && starredCount >= starLimit
-  const galleryCount = splitUrls(form.images).length
 
   return (
     <form
@@ -201,9 +224,9 @@ const ProjectForm = ({
         </Field>
 
         <Field
-          label={`Gallery images (${galleryCount}/${MAX_GALLERY})`}
+          label={`Gallery images (${galleryCount}/${galleryLimit})`}
           htmlFor="pf-images"
-          hint="One image URL per line. Shown in the lightbox slider; the cover stays on the frame."
+          hint={`One image URL per line. Up to ${MAX_PROJECT_IMAGES} images per project including the cover; the cover stays on the frame.`}
           className="sm:col-span-2"
         >
           <textarea
@@ -224,26 +247,30 @@ const ProjectForm = ({
                 Cloudinary uploads
               </p>
               <p className="mt-1 text-xs text-mist/65">
-                {cloudinaryConfigured
-                  ? 'Upload shots straight to Cloudinary — they are added to the gallery (or set as cover if empty).'
-                  : 'Paste Cloudinary URLs above, or add VITE_CLOUDINARY_CLOUD_NAME and VITE_CLOUDINARY_UPLOAD_PRESET to frontend/.env to upload here.'}
+                Upload up to {MAX_PROJECT_IMAGES} images per project (including the cover). The
+                server sends them to Cloudinary securely and only the image URLs are saved
+                ({totalImages}/{MAX_PROJECT_IMAGES} added).
               </p>
             </div>
-            {cloudinaryConfigured && (
-              <label className="inline-flex cursor-pointer items-center rounded-lg border border-gold/40 px-4 py-2 text-xs font-semibold text-gold-light transition-colors hover:border-gold hover:bg-gold/[0.06]">
-                {uploading ? `Uploading… ${uploadProgress}%` : 'Upload images'}
-                <input
-                  ref={fileRef}
-                  id="pf-upload"
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  onChange={handleUpload}
-                  disabled={uploading}
-                  className="sr-only"
-                />
-              </label>
-            )}
+            <label
+              className={`inline-flex cursor-pointer items-center rounded-lg border border-gold/40 px-4 py-2 text-xs font-semibold text-gold-light transition-colors hover:border-gold hover:bg-gold/[0.06] ${
+                uploading || totalImages >= MAX_PROJECT_IMAGES
+                  ? 'pointer-events-none opacity-50'
+                  : ''
+              }`}
+            >
+              {uploading ? `Uploading… ${uploadProgress}%` : 'Upload images'}
+              <input
+                ref={fileRef}
+                id="pf-upload"
+                type="file"
+                accept="image/*"
+                multiple
+                onChange={handleUpload}
+                disabled={uploading || totalImages >= MAX_PROJECT_IMAGES}
+                className="sr-only"
+              />
+            </label>
           </div>
           {uploadError && <p className="mt-2 text-xs text-red-300">{uploadError}</p>}
         </div>

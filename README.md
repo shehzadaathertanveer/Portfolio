@@ -77,13 +77,23 @@ Configure `backend/.env` (copy from `.env.example`):
 ```env
 NODE_ENV=development
 PORT=5000
-MONGO_URI=mongodb://127.0.0.1:27017/portfolio
+MONGO_URI=mongodb+srv://username:password@cluster.mongodb.net/database?retryWrites=true&w=majority
 CLIENT_URL=http://localhost:5173
-JWT_SECRET=change-this-to-a-long-random-secret-string-in-production
+JWT_SECRET=replace-with-a-long-random-secret-string
 JWT_EXPIRES_IN=7d
-ADMIN_USERNAME=admin
-ADMIN_PASSWORD=ather-admin-2026
+ADMIN_USERNAME=you@example.com
+ADMIN_PASSWORD=replace-with-a-strong-password
+CONTACT_EMAIL=you@example.com
+CLOUDINARY_CLOUD_NAME=your-cloud-name
+CLOUDINARY_API_KEY=your-api-key
+CLOUDINARY_API_SECRET=your-api-secret
+SMTP_MAIL=your-sender@gmail.com
+SMTP_PASSWORD=your-gmail-app-password
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=465
 ```
+
+All secrets live only in `backend/.env`, which is git-ignored. Never commit it.
 
 ### 2. Frontend
 
@@ -95,11 +105,11 @@ npm run dev    # http://localhost:5173
 
 Vite proxies `/api/*` to `http://localhost:5000`.
 
-Optional Cloudinary uploads in the studio project form: copy `frontend/.env.example` to `frontend/.env` and add an unsigned upload preset (`VITE_CLOUDINARY_CLOUD_NAME`, `VITE_CLOUDINARY_UPLOAD_PRESET`). Pasting Cloudinary URLs works without any env setup; image delivery is automatically optimized (`f_auto,q_auto,w_…,c_limit`).
+Studio image uploads go through the authenticated backend (`POST /api/uploads/images`), which signs Cloudinary requests server-side and returns URLs that are stored on the project (up to 12 images per project including the cover). No Cloudinary secret is exposed to the browser. Image delivery is automatically optimized (`f_auto,q_auto,w_…,c_limit`).
 
 ### Admin panel
 
-Open `http://localhost:5173/studio-7f3a9c` and sign in with the `ADMIN_USERNAME` / `ADMIN_PASSWORD` from `backend/.env` (defaults: `admin` / `ather-admin-2026`). **Change the password and JWT secret before deploying.** The public site never links to or mentions the studio path.
+Open `http://localhost:5173/studio-7f3a9c` and sign in with the `ADMIN_USERNAME` / `ADMIN_PASSWORD` from `backend/.env`. The password can be changed from the **Site & Security** tab, and **Forgot password?** emails a one-time reset link (valid 30 minutes) via SMTP. Contact form submissions are also emailed to `CONTACT_EMAIL` with the message contents and a button to open the studio. **Change the password and JWT secret before deploying.** The public site never links to or mentions the studio path.
 
 ## 🔌 API Endpoints
 
@@ -108,6 +118,9 @@ Open `http://localhost:5173/studio-7f3a9c` and sign in with the `ADMIN_USERNAME`
 | GET    | `/api/health`             | Public | Health check                                           |
 | POST   | `/api/auth/login`         | Public | Admin login → JWT                                      |
 | GET    | `/api/auth/me`            | Admin  | Validate current token                                 |
+| POST   | `/api/auth/forgot-password` | Public | Email a one-time password reset link                 |
+| POST   | `/api/auth/reset-password` | Public | Set a new password using a reset token                |
+| POST   | `/api/auth/change-password` | Admin | Change the admin password                            |
 | GET    | `/api/projects`           | Public | List projects (`?featured=true`)                       |
 | GET    | `/api/projects/:id`       | Public | Get one project                                        |
 | POST   | `/api/projects`           | Admin  | Create a project                                       |
@@ -119,8 +132,9 @@ Open `http://localhost:5173/studio-7f3a9c` and sign in with the `ADMIN_USERNAME`
 | DELETE | `/api/contact/:id`        | Admin  | Delete a message                                       |
 | POST   | `/api/visits`             | Public | Track a visit (visitorId, path, referrer)              |
 | GET    | `/api/visits/stats`       | Admin  | Total/unique/today visits + last 7 days                |
-| GET    | `/api/settings`           | Public | Site settings (currently `{ catName }`)                |
-| PUT    | `/api/settings`           | Admin  | Rename the cat (`catName`, 1–24 chars)                 |
+| GET    | `/api/settings`           | Public | Site settings (`catName`, `socials`)                   |
+| PUT    | `/api/settings`           | Admin  | Rename the cat and update social links                 |
+| POST   | `/api/uploads/images`     | Admin  | Upload up to 12 project images to Cloudinary           |
 | POST   | `/api/feeds`              | Public | Record a treat fed to Luna (`visitorId`)               |
 | GET    | `/api/feeds/stats`        | Admin  | Total/unique/today feeds + last 7 days                 |
 
@@ -128,7 +142,7 @@ Responses follow `{ statusCode, success, message, data }`; errors return `{ succ
 
 ## 🎨 Things to Personalize
 
-- **Contact details & socials:** `frontend/src/utils/constants.js` (`PROFILE` — email, phone, LinkedIn, GitHub, location).
+- **Contact details & socials:** edit LinkedIn, GitHub, email and phone in the admin panel **Site & Security** tab (stored in MongoDB and rendered across the contact section and footer). `frontend/src/utils/constants.js` holds the fallback defaults and static profile fields.
 - **Projects:** add/edit them from the admin panel, or update and re-run `backend/src/scripts/seedProjects.js`. Star up to 4 projects (`featured: true`); the API rejects a 5th star with a clear 400 message. Add a cover `imageUrl` plus optional `images: [url, …]` for the lightbox slider.
 - **Project links in seed data:** the seeded sample projects point to `example.com` / placeholder repos — replace them with your real work.
 - **Cat name:** open the studio → **Luna** tab and save a new name. It persists in MongoDB (`Setting.catName`) and updates the castle chamber, intro hero, guide banner, contact confirmation, feed game and 404 page. `DEFAULT_CAT_NAME` in `frontend/src/utils/constants.js` is only the fallback.

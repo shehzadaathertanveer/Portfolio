@@ -37,47 +37,70 @@ const icons = {
   ),
 }
 
-// Hide the demo phone number until a real one is set in constants.js.
-const hasRealPhone = !/0{5,}/.test(PROFILE.phone.replace(/\D/g, ''))
+const hasRealPhone = (phone = '') =>
+  phone.trim().length > 0 && !/0{5,}/.test(phone.replace(/\D/g, ''))
 
-const contactLinks = [
-  {
-    label: 'Email',
-    value: PROFILE.email,
-    href: `mailto:${PROFILE.email}`,
-    icon: icons.mail,
-  },
-  ...(hasRealPhone
+const githubHandle = (url = '') => {
+  try {
+    const segment = new URL(url).pathname.split('/').filter(Boolean).pop()
+    return segment ? `@${segment}` : 'GitHub'
+  } catch {
+    return 'GitHub'
+  }
+}
+
+const buildContactLinks = (socials, email) => [
+  ...(email
+    ? [
+        {
+          label: 'Email',
+          value: email,
+          href: `mailto:${email}`,
+          icon: icons.mail,
+        },
+      ]
+    : []),
+  ...(hasRealPhone(socials.phone)
     ? [
         {
           label: 'Phone',
-          value: PROFILE.phone,
-          href: `tel:${PROFILE.phone.replace(/\s+/g, '')}`,
+          value: socials.phone,
+          href: `tel:${socials.phone.replace(/[^\d+]/g, '')}`,
           icon: icons.phone,
         },
       ]
     : []),
-  {
-    label: 'GitHub',
-    value: '@shehzadaathertanveer',
-    href: PROFILE.github,
-    icon: icons.github,
-    external: true,
-  },
-  {
-    label: 'LinkedIn',
-    value: 'Shehzada Ather',
-    href: PROFILE.linkedin,
-    icon: icons.linkedin,
-    external: true,
-  },
+  ...(socials.github
+    ? [
+        {
+          label: 'GitHub',
+          value: githubHandle(socials.github),
+          href: socials.github,
+          icon: icons.github,
+          external: true,
+        },
+      ]
+    : []),
+  ...(socials.linkedin
+    ? [
+        {
+          label: 'LinkedIn',
+          value: 'Shehzada Ather',
+          href: socials.linkedin,
+          icon: icons.linkedin,
+          external: true,
+        },
+      ]
+    : []),
 ]
 
 const inputId = (name) => `contact-${name}`
 
 const ContactSection = () => {
   const { form, status, handleChange, handleSubmit } = useContactForm()
-  const { catName } = useCat()
+  const { catName, socials: siteSocials } = useCat()
+  const socials = { ...PROFILE, ...siteSocials }
+  const contactLinks = buildContactLinks(socials, socials.email)
 
   return (
     <section id="contact" className="castle-section relative overflow-hidden py-20 sm:py-28">

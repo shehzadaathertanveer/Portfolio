@@ -1,45 +1,46 @@
-const CLOUD_NAME = (import.meta.env.VITE_CLOUDINARY_CLOUD_NAME ?? '').trim()
-const UPLOAD_PRESET = (import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET ?? '').trim()
+import axiosClient from '../api/axiosClient'
 
-export const cloudinaryConfigured = Boolean(CLOUD_NAME && UPLOAD_PRESET)
+export const MAX_PROJECT_IMAGES = 12
 
 /**
- * Unsigned Cloudinary upload used by the studio project form. Returns the
- * secure URL so it can be stored as a cover or gallery image.
+ * Uploads images to Cloudinary through the authenticated backend route. The
+ * server signs the Cloudinary request, so no API secret ever reaches the
+ * browser, and only the returned secure URLs are stored with the project.
  */
-export const uploadToCloudinary = (file, onProgress) =>
-  new Promise((resolve, reject) => {
-    if (!cloudinaryConfigured) {
-      reject(new Error('Cloudinary is not configured.'))
-      return
-    }
-    if (!file) {
-      reject(new Error('Choose an image first.'))
-      return
-    }
-    const form = new FormData()
-    form.append('file', file)
-    form.append('upload_preset', UPLOAD_PRESET)
+export const uploadImagesToCloudinary = async (files, onProgress) => {
+  const list = Array.from(files ?? []).filter(Boolean)
+  if (list.length === 0) {
+    throw new Error('Choose at least one image first.')
+  }
+  if (list.length > MAX_PROJECT_IMAGES) {
+    throw new Error(`You can upload up to ${MAX_PROJECT_IMAGES} images at once.`)
+  }
 
-    const xhr = new XMLHttpRequest()
-    xhr.open('POST', `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`)
-    xhr.upload.onprogress = (event) => {
-      if (event.lengthComputable && onProgress) {
-        onProgress(Math.round((event.loaded / event.total) * 100))
-      }
-    }
-    xhr.onerror = () => reject(new Error('Upload failed. Check your connection.'))
-    xhr.onload = () => {
-      try {
-        const body = JSON.parse(xhr.responseText)
-        if (xhr.status >= 200 && xhr.status < 300 && body.secure_url) {
-          resolve(body.secure_url)
-        } else {
-          reject(new Error(body?.error?.message ?? 'Cloudinary rejected the upload.'))
+  const form = new FormData()
+  list.forEach((file) => form.append('images', file))
+
+  try {
+    const response = await axiosClient.post('/uploads/images', form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 180000,
+      onUploadProgress: (event) => {
+        if (event.total && onProgress) {
+          onProgress(Math.round((event.loaded / event.total) * 100))
         }
-      } catch {
-        reject(new Error('Unexpected response from Cloudinary.'))
-      }
+      },
+    })
+    const urls = response?.data?.urls
+    if (!Array.isArray(urls) || urls.length === 0) {
+      throw new Error('Upload finished but no image URLs were returned.')
     }
-    xhr.send(form)
-  })
+    return urls
+  } catch (err) {
+    throw new Error(err.message || 'Upload failed. Check your connection.')
+  }
+}
+
+// Kept for any callers that upload a single image and only need its URL.
+export const uploadToCloudinary = async (file, onProgress) => {
+  const [url] = await uploadImagesToCloudinary([file], onProgress)
+  return url
+}

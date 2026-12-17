@@ -106,85 +106,135 @@
   user-select: none;
 }
 
-.room-main {
-  position: relative;
-  display: flex;
-  flex: 1 1 0%;
-  min-height: 0;
-  align-items: center;
-  justify-content: center;
-  padding: 0.4rem 0;
+/* Room composition — one coordinate system shared by the backdrop, the props
+   and the lighting layers. The backdrop uses `xMidYMax slice`, so its floor
+   horizon sits exactly `--floor-inset` above the bottom of the viewport at
+   every aspect ratio. The window stays dead-centre and the table hands off
+   from the same floor line, so it always rests on the flagstones instead of
+   floating in mid-air. */
+.room-scene {
+  --room-h: 100vh;
+  --floor-inset: calc(max(100vw / 1440, var(--room-h) / 900) * 154);
+  /* Mobile default: centred window, foreground table on the lower right. */
+  --win-w: min(56vw, 260px, calc(var(--room-h) * 0.36));
+  --win-h: calc(var(--win-w) * 1.3);
+  /* Height above the floor line where the window's invisible bottom padding
+     ends. Desktop/tablet rest the visible sill on the horizon; portrait
+     screens lift the window onto the wall so the foreground table has room. */
+  --floor-base-bottom: calc(var(--floor-inset) - 0.07 * var(--win-h));
+  --win-lift: calc(var(--room-h) * 0.13);
+  --base-bottom: calc(var(--floor-base-bottom) + var(--win-lift));
+  --window-y: calc(100% - var(--base-bottom) - var(--win-h) * 0.5);
+  --table-w: clamp(92px, 26vw, 122px);
+  --table-right: clamp(8px, 2.5vw, 14px);
+  --table-gap: 0px;
+  --table-bottom: max(56px, calc(var(--floor-inset) * 0.42));
+  --lamp-x: calc(100% - var(--table-right) - var(--table-w) * 0.425);
+  --lamp-y: calc(100% - var(--table-bottom) - var(--table-w) * 0.7);
+  --banner-w: 0px;
+  --banner-gap: 0px;
 }
-
-.room-orbit {
-  position: relative;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 0.65rem;
-  width: 100%;
-  max-width: 1320px;
-  margin-inline: auto;
-  flex-shrink: 0;
-}
-
-.room-flank {
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  min-width: 0;
-}
-.room-flank--left {
-  display: none;
-}
-
-.window-stage {
-  position: relative;
-  flex-shrink: 0;
-  aspect-ratio: 600 / 780;
-  width: min(46vw, 220px, 40dvh);
+@supports (height: 100dvh) {
+  .room-scene {
+    --room-h: 100dvh;
+  }
 }
 
 @media (min-width: 640px) {
-  .room-orbit {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-    align-items: end;
-    gap: clamp(1.25rem, 3.5vw, 4rem);
+  .room-scene {
+    --win-w: min(40vw, 360px, calc(var(--room-h) * 0.46));
+    --win-lift: 0px;
+    --table-w: clamp(140px, 21vw, 210px);
+    --table-gap: clamp(12px, 2vw, 24px);
+    --table-bottom: var(--floor-base-bottom);
+    --lamp-x: calc(50% + var(--win-w) * 0.6 + var(--table-gap) + var(--table-w) * 0.575);
+    --banner-w: clamp(88px, 12vw, 140px);
+    --banner-gap: clamp(12px, 2vw, 24px);
   }
-  .room-flank {
-    width: 100%;
-    justify-content: center;
-  }
-  .room-flank--left {
-    display: flex;
-    align-self: center;
-    padding-right: 0;
-  }
-  .room-flank--right {
-    align-self: end;
-    padding-left: 0;
-  }
-  .window-stage {
-    width: min(40vw, 320px, 50dvh);
+}
+
+/* Portrait tablets keep the table on the floor while the window hangs higher
+   on the wall. Phones keep their own (higher) lift from the mobile defaults. */
+@media (min-width: 640px) and (max-width: 1023px) and (max-aspect-ratio: 4/5) {
+  .room-scene {
+    --win-lift: calc(var(--room-h) * 0.08);
   }
 }
 
 @media (min-width: 1024px) {
-  .room-main {
-    display: flex;
-    padding: 0;
-  }
-  .window-stage {
-    width: auto;
-    height: min(74dvh, 660px);
-    max-width: none;
+  .room-scene {
+    --win-h: min(calc(var(--room-h) * 0.74), 660px);
+    --win-w: calc(var(--win-h) / 1.3);
+    --table-w: clamp(200px, 21vw, 302px);
+    --table-gap: clamp(18px, 2.2vw, 32px);
+    --banner-w: clamp(100px, 12vw, 170px);
+    --banner-gap: clamp(20px, 2.6vw, 36px);
   }
 }
 
 @media (min-width: 1024px) and (max-height: 760px) {
-  .window-stage {
-    height: 66dvh;
+  .room-scene {
+    --win-h: calc(var(--room-h) * 0.66);
+  }
+}
+
+.room-main {
+  flex: 1 1 0%;
+  min-height: 0;
+}
+
+/* The orbit is pinned to the viewport so its coordinates match the backdrop
+   SVG and the full-bleed lighting layers. */
+.room-orbit {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  display: block;
+  margin: 0;
+  max-width: none;
+  pointer-events: none;
+}
+
+.window-stage {
+  position: absolute;
+  left: 50%;
+  bottom: var(--base-bottom);
+  width: var(--win-w);
+  height: var(--win-h);
+  transform: translateX(-50%);
+  pointer-events: auto;
+}
+
+.room-flank {
+  position: absolute;
+  display: block;
+  pointer-events: auto;
+}
+.room-flank--left {
+  right: calc(50% + var(--win-w) * 0.6 + var(--banner-gap));
+  top: var(--window-y);
+  width: var(--banner-w);
+  transform: translateY(-50%);
+}
+.room-flank--right {
+  bottom: var(--table-bottom);
+  width: var(--table-w);
+}
+
+@media (max-width: 639px) {
+  .room-flank--left {
+    display: none;
+  }
+  .room-flank--right {
+    left: auto;
+    right: var(--table-right);
+  }
+}
+
+@media (min-width: 640px) {
+  .room-flank--right {
+    left: calc(50% + var(--win-w) * 0.6 + var(--table-gap));
+    right: auto;
   }
 }
 
@@ -302,7 +352,7 @@
 .room-banner {
   position: relative;
   z-index: 4;
-  width: clamp(100px, 12vw, 170px);
+  width: 100%;
   pointer-events: auto;
 }
 .room-banner svg {
@@ -575,21 +625,9 @@
 .room-table-wrap {
   position: relative;
   z-index: 28;
-  width: clamp(112px, 32vw, 160px);
+  width: 100%;
   margin: 0;
   min-width: 0;
-}
-@media (min-width: 640px) {
-  .room-table-wrap {
-    width: clamp(180px, 21vw, 300px);
-    margin: 0;
-  }
-}
-@media (min-width: 1024px) {
-  .room-table-wrap {
-    width: clamp(200px, 21vw, 330px);
-    margin: 0;
-  }
 }
 .room-table {
   position: relative;
@@ -793,30 +831,44 @@
 }
 .room-light-window {
   background:
-    radial-gradient(ellipse 30% 34% at 50% 43%, rgba(176, 206, 250, 0.46), rgba(120, 156, 216, 0.18) 46%, transparent 72%),
-    radial-gradient(ellipse 46% 32% at 50% 84%, rgba(140, 176, 236, 0.18), transparent 72%);
+    radial-gradient(ellipse 30% 34% at 50% var(--window-y), rgba(176, 206, 250, 0.46), rgba(120, 156, 216, 0.18) 46%, transparent 72%),
+    radial-gradient(ellipse 46% 32% at 50% calc(100% - var(--floor-inset) + 2%), rgba(140, 176, 236, 0.18), transparent 72%);
   mix-blend-mode: screen;
   opacity: calc(var(--window-glow, 0.24) * 1.05);
   transition: opacity 0.6s ease;
 }
 .room-light-lamp {
   background:
-    radial-gradient(ellipse 24% 32% at 78% 62%, rgba(255, 196, 112, 0.58), rgba(255, 168, 84, 0.22) 46%, transparent 74%),
-    radial-gradient(ellipse 48% 44% at 75% 76%, rgba(255, 170, 92, 0.24), transparent 72%);
+    radial-gradient(ellipse 24% 32% at var(--lamp-x) var(--lamp-y), rgba(255, 196, 112, 0.58), rgba(255, 168, 84, 0.22) 46%, transparent 74%),
+    radial-gradient(ellipse 48% 44% at var(--lamp-x) calc(var(--lamp-y) + 8%), rgba(255, 170, 92, 0.24), transparent 72%);
   mix-blend-mode: screen;
   opacity: var(--lamp-glow, 1);
   transition: opacity 0.5s ease;
 }
+@media (min-width: 640px) and (max-height: 520px) {
+  .room-wake-pill {
+    bottom: 1%;
+    gap: 5px;
+    padding: 0.2rem 0.55rem;
+    font-size: 8px;
+  }
+}
 @media (max-width: 639px) {
+  .room-wake-pill {
+    bottom: 0;
+    gap: 6px;
+    padding: 0.28rem 0.7rem;
+    font-size: 9px;
+  }
   .room-light-window {
     background:
-      radial-gradient(ellipse 42% 30% at 50% 42%, rgba(176, 206, 250, 0.46), rgba(120, 156, 216, 0.18) 46%, transparent 72%),
-      radial-gradient(ellipse 58% 30% at 50% 86%, rgba(140, 176, 236, 0.16), transparent 72%);
+      radial-gradient(ellipse 44% 26% at 50% var(--window-y), rgba(176, 206, 250, 0.46), rgba(120, 156, 216, 0.18) 46%, transparent 72%),
+      radial-gradient(ellipse 58% 26% at 50% calc(100% - var(--floor-inset) + 2%), rgba(140, 176, 236, 0.16), transparent 72%);
   }
   .room-light-lamp {
     background:
-      radial-gradient(ellipse 36% 24% at 74% 60%, rgba(255, 196, 112, 0.58), rgba(255, 168, 84, 0.22) 46%, transparent 74%),
-      radial-gradient(ellipse 62% 34% at 66% 72%, rgba(255, 170, 92, 0.22), transparent 72%);
+      radial-gradient(ellipse 40% 22% at var(--lamp-x) var(--lamp-y), rgba(255, 196, 112, 0.58), rgba(255, 168, 84, 0.22) 46%, transparent 74%),
+      radial-gradient(ellipse 62% 26% at var(--lamp-x) calc(var(--lamp-y) + 6%), rgba(255, 170, 92, 0.22), transparent 72%);
   }
 }
 

@@ -31,13 +31,13 @@ const NEXT_PHASE = {
 }
 
 // Deliberate, well-defined wake-up & spooky hallway story (skippable anytime):
-// stir (2.6s) -> stretch + yawn (4.2s) -> look at screen (3s) -> claws out (2.2s)
+// stir (2.6s) -> stretch + yawn (4.2s) -> look at screen (2.4s) -> claws out (2.2s)
 // -> window punch & shatter (2.6s) -> chaos (2s) -> world flips + bright flash
 // (~1.8s) -> slow spooky East Wing corridor (19.2s) -> castle portfolio reveal.
 export const PHASE_DURATIONS = {
   [PHASE.STIR]: 2600,
   [PHASE.STRETCH]: 4200,
-  [PHASE.AWAKE]: 3000,
+  [PHASE.AWAKE]: 2400,
   [PHASE.CLAWS]: 2200,
   [PHASE.ATTACK]: 2600,
   [PHASE.CHAOS]: 2000,

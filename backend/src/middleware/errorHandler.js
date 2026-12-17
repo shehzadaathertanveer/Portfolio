@@ -18,6 +18,18 @@ export const errorHandler = (err, _req, res, _next) => {
     errors = Object.values(err.errors).map((e) => e.message)
   }
 
+  // Multer upload errors
+  if (err.name === 'MulterError') {
+    statusCode = 400
+    message =
+      err.code === 'LIMIT_FILE_SIZE'
+        ? 'Each image must be 15 MB or smaller.'
+        : err.code === 'LIMIT_FILE_COUNT'
+          ? 'You can upload up to 12 images at once.'
+          : 'Image upload failed. Please try again.'
+    errors = []
+  }
+
   // Duplicate key
   if (err.code === 11000) {
     statusCode = 409

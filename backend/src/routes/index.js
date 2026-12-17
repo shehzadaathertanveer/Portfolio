@@ -4,6 +4,7 @@ import contactRoutes from './contact.routes.js'
 import feedRoutes from './feed.routes.js'
 import projectRoutes from './project.routes.js'
 import settingRoutes from './setting.routes.js'
+import uploadRoutes from './upload.routes.js'
 import visitRoutes from './visit.routes.js'
 import { ApiResponse } from '../utils/ApiResponse.js'
 
@@ -21,5 +22,6 @@ router.use('/contact', contactRoutes)
 router.use('/visits', visitRoutes)
 router.use('/feeds', feedRoutes)
 router.use('/settings', settingRoutes)
+router.use('/uploads', uploadRoutes)
 
 export default router

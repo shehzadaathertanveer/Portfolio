@@ -17,18 +17,37 @@ export const CAT_GRID = 170
 // room at the bottom for the sleeping loaf's tail hanging off the sill.
 export const CAT_VIEWBOX = Object.freeze({ x: 4, y: 36, width: 162, height: 132 })
 
-// Animation specs: frame count + loop duration in seconds.
+// Animation specs: frame count + loop duration in seconds. Durations line up
+// with the castle intro phases so non-looping poses never stall on a held frame.
 export const CAT_ANIM = Object.freeze({
   sleeping: { frames: 10, duration: 4.2, loop: true },
-  stirring: { frames: 24, duration: 2.0, loop: false },
-  stretching: { frames: 36, duration: 3.6, loop: false },
-  looking: { frames: 20, duration: 2.0, loop: false },
+  stirring: { frames: 24, duration: 2.6, loop: false },
+  stretching: { frames: 42, duration: 4.2, loop: false },
+  looking: { frames: 30, duration: 2.4, loop: false },
   awake: { frames: 18, duration: 4.8, loop: true },
-  angry: { frames: 16, duration: 1.6, loop: true },
+  angry: { frames: 26, duration: 2.2, loop: false },
   leaping: { frames: 30, duration: 2.6, loop: false },
   walk: { frames: 12, duration: 0.78, loop: true },
   eating: { frames: 10, duration: 0.85, loop: true },
 })
+
+// One continuous clock runs from the stretch through looking, hissing and the
+// leap so the idle tail sway and breathing phase never jump at a phase change.
+// Each offset equals the sum of the previous phase durations (which match the
+// intro phase timers), so frame 0 of the next pose is literally the next frame
+// of the previous one.
+const LOOKING_TIME_OFFSET = CAT_ANIM.stretching.duration
+const ANGRY_TIME_OFFSET = LOOKING_TIME_OFFSET + CAT_ANIM.looking.duration
+const LEAP_TIME_OFFSET = ANGRY_TIME_OFFSET + CAT_ANIM.angry.duration
+
+// Cross-dissolve windows inside `stretching`: roused-sleep -> stretch at the
+// start, then stretch-settle -> full stand at the end (which matches the first
+// `looking` frame exactly).
+const STRETCH_WAKE_BLEND_END = 0.12
+const STRETCH_STAND_BLEND_START = 0.9
+const STRETCH_STAND_BLEND_END = 0.965
+const STRETCH_RISE_START = 0.925
+const STRETCH_RISE_END = 0.972
 
 // Eye positions in CAT_GRID coordinates for standing awake pose (used by
 // GingerCat for smooth pointer eye-tracking without invalidating the cache).
@@ -180,66 +199,32 @@ export function createGingerCatPainter(gridSize = CAT_GRID) {
     ctx.restore()
   }
 
-  const drawEarSet = (ctx, hx, hy, { flat = false, tilt = 0 } = {}) => {
+  const drawEarSet = (ctx, hx, hy, { flat = false, flatness, tilt = 0 } = {}) => {
+    const fl = clamp01(flatness ?? (flat ? 1 : 0))
+    const tri = (ax, ay, bx, by, cx, cy, fx, fy, gx, gy, kx, ky) => {
+      ctx.beginPath()
+      ctx.moveTo(lerp(ax, fx, fl), lerp(ay, fy, fl))
+      ctx.lineTo(lerp(bx, gx, fl), lerp(by, gy, fl))
+      ctx.lineTo(lerp(cx, kx, fl), lerp(cy, ky, fl))
+      ctx.closePath()
+      ctx.fill()
+    }
+
     ctx.save()
     ctx.translate(hx, hy)
     ctx.rotate(tilt)
 
     // Far (left) ear
     ctx.fillStyle = '#cf5a19'
-    ctx.beginPath()
-    if (flat) {
-      ctx.moveTo(-15, -10)
-      ctx.lineTo(-10, -24)
-      ctx.lineTo(1, -13)
-    } else {
-      ctx.moveTo(-16, -12)
-      ctx.lineTo(-12, -35)
-      ctx.lineTo(-1, -16)
-    }
-    ctx.closePath()
-    ctx.fill()
+    tri(-16, -12, -12, -35, -1, -16, -15, -10, -10, -24, 1, -13)
     ctx.fillStyle = pink
-    ctx.beginPath()
-    if (flat) {
-      ctx.moveTo(-11, -12.5)
-      ctx.lineTo(-9, -20)
-      ctx.lineTo(-2.5, -14)
-    } else {
-      ctx.moveTo(-12.8, -15.5)
-      ctx.lineTo(-11, -28)
-      ctx.lineTo(-5, -18)
-    }
-    ctx.closePath()
-    ctx.fill()
+    tri(-12.8, -15.5, -11, -28, -5, -18, -11, -12.5, -9, -20, -2.5, -14)
 
     // Near (right) ear — mirrored shape, so both ears read as a clean pair
     ctx.fillStyle = '#e07a32'
-    ctx.beginPath()
-    if (flat) {
-      ctx.moveTo(1, -13)
-      ctx.lineTo(13, -24)
-      ctx.lineTo(18, -10)
-    } else {
-      ctx.moveTo(0, -16)
-      ctx.lineTo(12, -36)
-      ctx.lineTo(17, -11)
-    }
-    ctx.closePath()
-    ctx.fill()
+    tri(0, -16, 12, -36, 17, -11, 1, -13, 13, -24, 18, -10)
     ctx.fillStyle = pink
-    ctx.beginPath()
-    if (flat) {
-      ctx.moveTo(4.5, -13.5)
-      ctx.lineTo(11, -20)
-      ctx.lineTo(14, -12)
-    } else {
-      ctx.moveTo(3.5, -17.5)
-      ctx.lineTo(10.5, -28.5)
-      ctx.lineTo(13.5, -14.5)
-    }
-    ctx.closePath()
-    ctx.fill()
+    tri(3.5, -17.5, 10.5, -28.5, 13.5, -14.5, 4.5, -13.5, 11, -20, 14, -12)
 
     ctx.restore()
   }
@@ -264,78 +249,137 @@ export function createGingerCatPainter(gridSize = CAT_GRID) {
   }
 
   // ----------------------------------------------------------------
-  // Standing / walking / angry cat (side view, facing right)
+  // Standing / walking / angry cat (side or front-facing, facing right)
+  // `stand` (0..1) rises from the relaxed lying sphinx pose into a full
+  // stand; `anger` (0..1) smoothly morphs calm into the puffed, hissing
+  // warning; `frontFace` (0..1) turns the head from side view to the visitor.
   // ----------------------------------------------------------------
   const drawStanding = (
     ctx,
-    { walking, walkPhase, time, mood, lookX, lookY, blink, claws = 0, loving = false, frontFace = false },
+    {
+      walking,
+      walkPhase,
+      time,
+      mood,
+      lookX,
+      lookY,
+      blink,
+      claws = 0,
+      loving = false,
+      frontFace = false,
+      stand = 1,
+      eyeOpen = 1,
+      anger: angerOpt,
+    },
   ) => {
-    const angry = mood === 'angry'
+    const rise = clamp01(stand)
+    const front = clamp01(frontFace === true ? 1 : frontFace === false ? 0 : frontFace)
+    const anger = clamp01(angerOpt ?? (mood === 'angry' ? 1 : 0))
+    const angry = anger > 0.015
     const isWalking = walking && !angry
     const bob = isWalking
       ? Math.abs(Math.sin(walkPhase)) * 2.2
       : loving
         ? Math.abs(Math.sin(time * 7.4)) * 1.6
         : Math.sin(time * 1.6) * 0.7
-    const tailWag = Math.sin(time * (isWalking ? 5.2 : angry ? 6.4 : loving ? 5.6 : 2.2)) * (angry ? 5.5 : 9)
+    const tailFreq = isWalking ? 5.2 : loving ? 5.6 : lerp(2.2, 6.4, anger)
+    const tailAmp = lerp(9, 5.5, anger)
+    const tailWag = Math.sin(time * tailFreq) * tailAmp
 
-    // Tail (puffed & raised when angry)
+    // Tail: hanging relaxed when lying, tall and curling once standing, puffed
+    // and bristling as anger takes over.
+    const lieSway = Math.sin(time * 3.1) * 1.6
+    const tailBase = {
+      p0: { x: lerp(60, 46, rise), y: lerp(103, 114 + bob, rise) },
+      c1: { x: lerp(34, 18, rise), y: lerp(98, 106, rise) },
+      c2: { x: lerp(24, 14, rise), y: lerp(66, 72 + tailWag * 0.5, rise) },
+      p3: {
+        x: lerp(40 + lieSway, 32, rise),
+        y: lerp(56 + lieSway, 54 + tailWag, rise),
+      },
+    }
+    const tailPuff = {
+      p0: { x: 46, y: 112 + bob },
+      c1: { x: 20, y: 102 },
+      c2: { x: 12, y: 68 + tailWag * 0.4 },
+      p3: { x: 30, y: 50 + tailWag * 0.6 },
+    }
+    const tp = (a, b) => ({
+      x: lerp(a.x, b.x, anger),
+      y: lerp(a.y, b.y, anger),
+    })
+    const tail = {
+      p0: tp(tailBase.p0, tailPuff.p0),
+      c1: tp(tailBase.c1, tailPuff.c1),
+      c2: tp(tailBase.c2, tailPuff.c2),
+      p3: tp(tailBase.p3, tailPuff.p3),
+    }
+    const tipStand = {
+      sx: lerp(27, 25, anger),
+      sy: lerp(61 + tailWag * 0.8, 58 + tailWag * 0.5, anger),
+      ex: lerp(32, 30, anger),
+      ey: lerp(54 + tailWag, 50 + tailWag * 0.6, anger),
+    }
+    const tipLie = {
+      sx: lerp(tail.p3.x, tail.c2.x, 0.22),
+      sy: lerp(tail.p3.y, tail.c2.y, 0.22),
+      ex: tail.p3.x,
+      ey: tail.p3.y,
+    }
+    const tip = {
+      sx: lerp(tipStand.sx, tipLie.sx, 1 - rise),
+      sy: lerp(tipStand.sy, tipLie.sy, 1 - rise),
+      ex: lerp(tipStand.ex, tipLie.ex, 1 - rise),
+      ey: lerp(tipStand.ey, tipLie.ey, 1 - rise),
+    }
+
     ctx.save()
     ctx.lineCap = 'round'
-    if (angry) {
-      ctx.lineWidth = 13.5
-      ctx.strokeStyle = furPattern
-      ctx.beginPath()
-      ctx.moveTo(46, 112 + bob)
-      ctx.bezierCurveTo(20, 102, 12, 68 + tailWag * 0.4, 30, 50 + tailWag * 0.6)
-      ctx.stroke()
-      // bristles along the tail
+    ctx.lineWidth = lerp(11, 13.5, anger)
+    ctx.strokeStyle = furPattern
+    ctx.beginPath()
+    ctx.moveTo(tail.p0.x, tail.p0.y)
+    ctx.bezierCurveTo(tail.c1.x, tail.c1.y, tail.c2.x, tail.c2.y, tail.p3.x, tail.p3.y)
+    ctx.stroke()
+    if (anger > 0.02) {
+      // bristles along the puffed tail
       ctx.strokeStyle = '#b84312'
       ctx.lineWidth = 1.4
+      ctx.globalAlpha = anger
       for (let i = 0; i < 6; i += 1) {
         const a = 0.18 + i * 0.13
         const x = lerp(46, 30, a) - Math.sin(a * Math.PI) * 22
-        const y = lerp(112, 50, a) + Math.cos(a * Math.PI) * 6
+        const y = lerp(112, 50, a) + Math.cos(a * Math.PI) * 6 + bob
         ctx.beginPath()
         ctx.moveTo(x - 6, y + 1)
         ctx.lineTo(x - 10, y - 3)
         ctx.stroke()
       }
-      ctx.lineWidth = 9
-      ctx.strokeStyle = '#fbe0bc'
-      ctx.beginPath()
-      ctx.moveTo(25, 58 + tailWag * 0.5)
-      ctx.lineTo(30, 50 + tailWag * 0.6)
-      ctx.stroke()
-    } else {
-      ctx.lineWidth = 11
-      ctx.strokeStyle = furPattern
-      ctx.beginPath()
-      ctx.moveTo(46, 114 + bob)
-      ctx.bezierCurveTo(18, 106, 14, 72 + tailWag * 0.5, 32, 54 + tailWag)
-      ctx.stroke()
-      ctx.lineWidth = 9
-      ctx.strokeStyle = '#fbe0bc'
-      ctx.beginPath()
-      ctx.moveTo(27, 61 + tailWag * 0.8)
-      ctx.lineTo(32, 54 + tailWag)
-      ctx.stroke()
+      ctx.globalAlpha = 1
     }
+    ctx.strokeStyle = '#fbe0bc'
+    ctx.beginPath()
+    ctx.moveTo(tip.sx, tip.sy)
+    ctx.lineTo(tip.ex, tip.ey)
+    ctx.stroke()
     ctx.restore()
 
-    // Legs + white paws
-    const drawLeg = (hipX, hipY, stride, isBackLayer) => {
+    // Legs + white paws. When lying (rise -> 0) the paws start where the
+    // stretch pose left them and tuck back under the chest as she stands up.
+    const drawLeg = (hipX, hipY, stride, isBackLayer, footLie) => {
       const swing = isWalking ? Math.sin(walkPhase + stride) * 8 : 0
       const lift = isWalking ? Math.max(0, -Math.cos(walkPhase + stride)) * 4 : 0
-      const footX = hipX + swing
-      const footY = 152 - lift
+      const standX = hipX + swing
+      const standY = 152 - lift
+      const footX = lerp(footLie.x, standX, rise)
+      const footY = lerp(footLie.y, standY, rise)
 
       ctx.lineCap = 'round'
       ctx.lineWidth = 10.5
       ctx.strokeStyle = isBackLayer ? '#a84312' : furPattern
       ctx.beginPath()
-      ctx.moveTo(hipX, hipY + bob)
-      ctx.quadraticCurveTo(hipX + swing * 0.4, (hipY + footY) * 0.5, footX, footY)
+      ctx.moveTo(hipX, hipY + bob * rise)
+      ctx.quadraticCurveTo(hipX + (footX - hipX) * 0.4, (hipY + footY) * 0.5, footX, footY)
       ctx.stroke()
 
       ctx.fillStyle = isBackLayer ? '#e5c9a8' : '#fff5e8'
@@ -345,17 +389,24 @@ export function createGingerCatPainter(gridSize = CAT_GRID) {
     }
 
     // Far-side legs
-    drawLeg(58, 122, Math.PI, true)
-    drawLeg(106, 122, 0, true)
+    drawLeg(58, 122, Math.PI, true, { x: 87, y: 151.5 })
+    drawLeg(106, 122, 0, true, { x: 126, y: 153.4 })
 
-    // Torso
+    // Torso — blends from the lying mound into the standing barrel
+    const torso = {
+      cx: lerp(86, 84, rise),
+      cy: lerp(130, 114 + bob, rise),
+      rx: lerp(45, 40, rise),
+      ry: lerp(24.5, 23, rise),
+      rot: lerp(-0.02, -0.05, rise),
+    }
     ctx.fillStyle = furPattern
     ctx.beginPath()
-    ctx.ellipse(84, 114 + bob, 40, 23, -0.05, 0, Math.PI * 2)
+    ctx.ellipse(torso.cx, torso.cy, torso.rx, torso.ry, torso.rot, 0, Math.PI * 2)
     ctx.fill()
 
     // Hackles — bristling fur spikes along the spine when angry
-    if (angry) {
+    if (anger > 0.02) {
       const spikes = [
         [62, 98 + bob, 3.6, 6.4, -0.35],
         [74, 93 + bob, 3.7, 7.4, -0.22],
@@ -366,30 +417,40 @@ export function createGingerCatPainter(gridSize = CAT_GRID) {
       for (const [x, y, hw, h, tilt] of spikes) {
         ctx.fillStyle = furPattern
         ctx.beginPath()
-        ctx.moveTo(x - hw, y + 4)
-        ctx.lineTo(x + tilt * 6, y - h)
-        ctx.lineTo(x + hw, y + 4.4)
+        ctx.moveTo(x - hw * anger, y + 4 * rise)
+        ctx.lineTo(x + tilt * 6 * anger, y - h * anger)
+        ctx.lineTo(x + hw * anger, y + 4.4 * rise)
         ctx.closePath()
         ctx.fill()
         ctx.strokeStyle = '#b84312'
         ctx.lineWidth = 1.1
+        ctx.globalAlpha = anger
         ctx.stroke()
+        ctx.globalAlpha = 1
       }
     }
 
     // Cream chest & underbelly shading
     ctx.fillStyle = 'rgba(255, 240, 218, 0.72)'
     ctx.beginPath()
-    ctx.ellipse(94, 126 + bob, 28, 11, -0.08, 0, Math.PI)
+    ctx.ellipse(
+      lerp(88, 94, rise),
+      lerp(143, 126 + bob, rise),
+      lerp(32, 28, rise),
+      lerp(9, 11, rise),
+      -0.08,
+      0,
+      Math.PI,
+    )
     ctx.fill()
 
     // Near-side legs
-    drawLeg(52, 122, 0, false)
-    drawLeg(102, 122, Math.PI, false)
+    drawLeg(52, 122, 0, false, { x: 60, y: 151.5 })
+    drawLeg(102, 122, Math.PI, false, { x: 136.5, y: 153.4 })
 
     // Claws out — rolling out the nails
     if (claws > 0.02) {
-      const clawLen = 8.4 * claws
+      const clawLen = 8.4 * claws * rise
       const paws = [
         { x: 102, y: 152, back: true },
         { x: 106, y: 152, back: false },
@@ -398,11 +459,11 @@ export function createGingerCatPainter(gridSize = CAT_GRID) {
       for (const paw of paws) {
         for (let i = -1; i <= 1; i += 1) {
           const cy = paw.y + 1.2 + i * 2.0
-          const front = paw.back ? 0 : 1
+          const frontOff = paw.back ? 0 : 1
           ctx.beginPath()
-          ctx.moveTo(paw.x + 4 + front, cy - 1.35)
-          ctx.lineTo(paw.x + 5 + front + clawLen, cy + 0.9 + i * 0.8)
-          ctx.lineTo(paw.x + 4 + front, cy + 1.35)
+          ctx.moveTo(paw.x + 4 + frontOff, cy - 1.35)
+          ctx.lineTo(paw.x + 5 + frontOff + clawLen, cy + 0.9 + i * 0.8)
+          ctx.lineTo(paw.x + 4 + frontOff, cy + 1.35)
           ctx.closePath()
           ctx.fillStyle = tooth
           ctx.fill()
@@ -414,37 +475,48 @@ export function createGingerCatPainter(gridSize = CAT_GRID) {
     }
 
     // Head & Neck
-    const headX = frontFace ? 118 : 122
-    const headY = (frontFace ? 82 : 84) + bob * 0.85
+    const headX = lerp(125, lerp(122, 118, front), rise)
+    const headY = lerp(119.5, 84 + bob * 0.85, rise)
 
     // Neck ruff
     ctx.fillStyle = '#f7dec0'
     ctx.beginPath()
-    ctx.ellipse(frontFace ? 116 : 113, 102 + bob, 16, 15, frontFace ? 0.1 : 0.3, 0, Math.PI * 2)
+    ctx.ellipse(
+      lerp(120, lerp(113, 116, front), rise),
+      lerp(127, 102 + bob, rise),
+      lerp(14, 16, rise),
+      lerp(13, 15, rise),
+      lerp(0.2, lerp(0.3, 0.1, front), rise),
+      0,
+      Math.PI * 2,
+    )
     ctx.fill()
-    if (angry) {
+    if (anger > 0.02) {
       // bristling cheek / neck ruffs
       ctx.fillStyle = furPattern
+      ctx.globalAlpha = anger
       for (const [x, y, dx, dy] of [
         [100, 96, -9, -4],
         [104, 106, -10, 2],
         [108, 114, -9, 5],
       ]) {
         ctx.beginPath()
-        ctx.moveTo(x, y)
-        ctx.lineTo(x + dx, y + dy)
-        ctx.lineTo(x + 2, y + 6)
+        ctx.moveTo(x, y + bob)
+        ctx.lineTo(x + dx * anger, y + dy * anger + bob)
+        ctx.lineTo(x + 2, y + 6 + bob)
         ctx.closePath()
         ctx.fill()
       }
+      ctx.globalAlpha = 1
     }
 
-    drawEarSet(ctx, headX, headY, { flat: angry, tilt: angry ? 0.06 : frontFace ? -0.04 : 0 })
+    const earTilt = lerp(lerp(0, -0.04, front), 0.06, anger)
+    drawEarSet(ctx, headX, headY, { flatness: anger, tilt: earTilt })
 
     // Main head
     ctx.fillStyle = furPattern
     ctx.beginPath()
-    ctx.ellipse(headX, headY, frontFace ? 24 : 23, 20.5, 0, 0, Math.PI * 2)
+    ctx.ellipse(headX, headY, lerp(23, 24, front), 20.5, 0, 0, Math.PI * 2)
     ctx.fill()
 
     // Crown highlight
@@ -473,10 +545,13 @@ export function createGingerCatPainter(gridSize = CAT_GRID) {
     // White muzzle & chin
     ctx.fillStyle = cream
     ctx.beginPath()
-    ctx.ellipse(frontFace ? headX : headX + 5, headY + 8, 13, 8.6, 0, 0, Math.PI * 2)
+    ctx.ellipse(headX + lerp(5, 0, front), headY + 8, 13, 8.6, 0, 0, Math.PI * 2)
     ctx.fill()
 
     // Eyes
+    const irisR = Math.round(lerp(245, 255, anger))
+    const irisG = Math.round(lerp(176, 74, anger))
+    const irisB = Math.round(lerp(39, 46, anger))
     const drawEye = (ex, ey, side) => {
       if (loving) {
         // Affectionate heart eyes: soft rose hearts that pulse gently while
@@ -506,7 +581,8 @@ export function createGingerCatPainter(gridSize = CAT_GRID) {
         ctx.restore()
         return
       }
-      if (blink) {
+      const lid = clamp01(eyeOpen)
+      if (blink || lid < 0.04) {
         ctx.strokeStyle = '#5c2208'
         ctx.lineWidth = 1.9
         ctx.lineCap = 'round'
@@ -517,10 +593,11 @@ export function createGingerCatPainter(gridSize = CAT_GRID) {
         return
       }
 
-      // Golden amber iris (hot red-orange when angry)
-      ctx.fillStyle = angry ? '#ff4a2e' : '#f5b027'
+      // Golden amber iris (hot red-orange as anger rises), lids opening smoothly
+      const lidH = 4.4 * lid
+      ctx.fillStyle = `rgb(${irisR}, ${irisG}, ${irisB})`
       ctx.beginPath()
-      ctx.ellipse(ex, ey, 4.8, 4.4, 0, 0, Math.PI * 2)
+      ctx.ellipse(ex, ey, 4.8, lidH, 0, 0, Math.PI * 2)
       ctx.fill()
       ctx.strokeStyle = 'rgba(78, 30, 6, 0.55)'
       ctx.lineWidth = 0.8
@@ -529,26 +606,30 @@ export function createGingerCatPainter(gridSize = CAT_GRID) {
       // Feline vertical slit pupil
       ctx.fillStyle = '#111111'
       ctx.beginPath()
-      ctx.ellipse(ex + lookX, ey + lookY, 1.6, 3.6, 0, 0, Math.PI * 2)
+      ctx.ellipse(ex + lookX, ey + lookY * lid, 1.6, 3.6 * lid, 0, 0, Math.PI * 2)
       ctx.fill()
 
       // Specular catchlight
       ctx.fillStyle = '#ffffff'
-      ctx.fillRect(ex + lookX - 2, ey + lookY - 2.4, 1.4, 1.4)
+      ctx.fillRect(ex + lookX - 2, ey + lookY * lid - 2.4 * lid, 1.4, 1.4)
 
-      if (angry) {
+      if (anger > 0.02) {
+        const browDrop = (1 - anger) * 4
+        ctx.save()
+        ctx.globalAlpha = anger
         ctx.strokeStyle = '#4a1a06'
         ctx.lineWidth = 2.4
         ctx.lineCap = 'round'
         ctx.beginPath()
         if (side === 'left') {
-          ctx.moveTo(ex - 5.4, ey - 6.6)
-          ctx.lineTo(ex + 4.6, ey - 2.8)
+          ctx.moveTo(ex - 5.4, ey - 6.6 + browDrop)
+          ctx.lineTo(ex + 4.6, ey - 2.8 + browDrop)
         } else {
-          ctx.moveTo(ex - 4.6, ey - 2.8)
-          ctx.lineTo(ex + 5.4, ey - 6.6)
+          ctx.moveTo(ex - 4.6, ey - 2.8 + browDrop)
+          ctx.lineTo(ex + 5.4, ey - 6.6 + browDrop)
         }
         ctx.stroke()
+        ctx.restore()
       }
     }
 
@@ -563,11 +644,11 @@ export function createGingerCatPainter(gridSize = CAT_GRID) {
       ctx.fill()
     }
 
-    drawEye(frontFace ? headX - 8 : headX - 4, headY - 1, 'left')
-    drawEye(frontFace ? headX + 8 : headX + 11, headY - 1, 'right')
+    drawEye(headX - lerp(4, 8, front), headY - 1, 'left')
+    drawEye(headX + lerp(11, 8, front), headY - 1, 'right')
 
     // Pink nose
-    const noseX = frontFace ? headX : headX + 5.5
+    const noseX = headX + lerp(5.5, 0, front)
     const noseY = headY + 5.5
     ctx.fillStyle = nosePink
     ctx.beginPath()
@@ -577,25 +658,35 @@ export function createGingerCatPainter(gridSize = CAT_GRID) {
     ctx.closePath()
     ctx.fill()
 
-    if (angry) {
-      // Snarl with tiny fangs
+    if (anger > 0.02) {
+      // Calm omega mouth fades out while the snarl opens and fangs slide out.
+      if (anger < 0.98) {
+        ctx.save()
+        ctx.globalAlpha = 1 - anger
+        drawOmegaMouth(ctx, noseX, noseY, 0.95)
+        ctx.restore()
+      }
+      const open = anger
+      ctx.save()
+      ctx.globalAlpha = Math.min(1, open * 1.5)
       ctx.fillStyle = '#2e0e06'
       ctx.beginPath()
-      ctx.ellipse(noseX + 0.6, noseY + 7.2, 4.6, 3.4, 0, 0, Math.PI * 2)
+      ctx.ellipse(noseX + 0.6, noseY + lerp(4.8, 7.2, open), 4.6 * open, 3.4 * open, 0, 0, Math.PI * 2)
       ctx.fill()
       ctx.fillStyle = tooth
       ctx.beginPath()
       ctx.moveTo(noseX - 2.8, noseY + 4.6)
       ctx.lineTo(noseX - 0.4, noseY + 4.6)
-      ctx.lineTo(noseX - 1.6, noseY + 7.4)
+      ctx.lineTo(noseX - 1.6, noseY + 4.6 + 2.8 * open)
       ctx.closePath()
       ctx.fill()
       ctx.beginPath()
       ctx.moveTo(noseX + 1.2, noseY + 4.6)
       ctx.lineTo(noseX + 3.6, noseY + 4.6)
-      ctx.lineTo(noseX + 2.4, noseY + 7.4)
+      ctx.lineTo(noseX + 2.4, noseY + 4.6 + 2.8 * open)
       ctx.closePath()
       ctx.fill()
+      ctx.restore()
     } else if (loving) {
       // Sweet little chewing mouth with a happy pink tongue — no fangs, no
       // gawping open jaw. The chew settles and rises softly.
@@ -625,8 +716,8 @@ export function createGingerCatPainter(gridSize = CAT_GRID) {
 
     // Whiskers fan out from the pads beside the nose
     drawWhiskers(ctx, noseX, noseY, {
-      left: frontFace ? 21 : 15,
-      right: frontFace ? 21 : 24,
+      left: lerp(15, 21, front),
+      right: lerp(24, 21, front),
     })
   }
 
@@ -1001,8 +1092,10 @@ export function createGingerCatPainter(gridSize = CAT_GRID) {
     ctx.restore()
 
     // ---- Head: tilts up and yawns, then levels out toward the stand pose ----
-    const hx = 129 + 3 * rise + strain * 0.4 - settle * 7
-    const hy = 133 - 11.5 * rise + strain * 0.5 - settle * 2
+    // Starts from the roused sleeping pose (head at 127.5/123) and settles at
+    // (125/119.5), the exact geometry of the standing pose at `stand: 0`.
+    const hx = 127.5 + 3 * rise + strain * 0.4 - settle * 5.5
+    const hy = 123 - 2.5 * rise + strain * 0.5 - settle * 1
     const tilt = -(0.04 + 0.16 * rise + 0.04 * yawn) * (1 - settle * 0.86)
 
     ctx.save()
@@ -1123,7 +1216,7 @@ export function createGingerCatPainter(gridSize = CAT_GRID) {
   // Window attack — deep crouch, charging launch, paw impact at 0.47
   // (~1400ms), strain through the shatter at 0.62 (~1850ms), recoil.
   // ----------------------------------------------------------------
-  const drawLeaping = (ctx, { time }) => {
+  const drawLeaping = (ctx, { time, clock = time }) => {
     const p = clamp01(time / CAT_ANIM.leaping.duration)
     const crouch = smooth(0.02, 0.12, p) * (1 - smooth(0.14, 0.26, p))
     const leanBack = smooth(0, 0.08, p) * (1 - smooth(0.1, 0.22, p))
@@ -1172,16 +1265,19 @@ export function createGingerCatPainter(gridSize = CAT_GRID) {
     )
     ctx.translate(-pivotX, -pivotY)
 
+    // Starts as the exact front-facing angry pose of the previous phase, then
+    // turns side-on into the charge as the crouch winds up.
     drawStanding(ctx, {
       walking: false,
       walkPhase: 0,
-      time,
+      time: clock,
       mood: 'angry',
       lookX: 1.1 * arm,
       lookY: -0.7 * arm,
       blink: false,
       claws: 1,
       loving: false,
+      frontFace: 1 - smooth(0.02, 0.26, p),
     })
     ctx.restore()
 
@@ -1266,8 +1362,10 @@ export function createGingerCatPainter(gridSize = CAT_GRID) {
       ctx.restore()
     }
 
-    drawPawArm(arm * 0.86, 0.55, 0.88, true)
-    drawPawArm(arm, 1, 1, false)
+    if (arm > 0.01) {
+      drawPawArm(arm * 0.86, 0.55, 0.88, true)
+      drawPawArm(arm, 1, 1, false)
+    }
 
     // impact glint at the moment the paw lands
     if (strike > 0.02) {
@@ -1323,11 +1421,17 @@ export function createGingerCatPainter(gridSize = CAT_GRID) {
       walking = false,
       walkPhase = 0,
       time = 0,
+      clock = time,
       mood = 'awake',
       lookX = 0,
       lookY = 0,
       blink = false,
       wake = 0,
+      stand = 1,
+      frontFace = false,
+      anger,
+      eyeOpen = 1,
+      claws: clawsOpt,
     } = opts
     const G = gridSize
     ctx.clearRect(0, 0, G, G)
@@ -1343,7 +1447,7 @@ export function createGingerCatPainter(gridSize = CAT_GRID) {
     } else if (mood === 'stretching' || mood === 'yawning') {
       drawStretching(ctx, { time })
     } else if (mood === 'leaping') {
-      drawLeaping(ctx, { time })
+      drawLeaping(ctx, { time, clock })
     } else if (mood === 'looking') {
       drawStanding(ctx, {
         walking: false,
@@ -1353,13 +1457,15 @@ export function createGingerCatPainter(gridSize = CAT_GRID) {
         lookX,
         lookY,
         blink,
-        claws: 0,
+        claws: clawsOpt ?? 0,
         loving: false,
-        frontFace: true,
+        frontFace,
+        stand,
+        anger: anger ?? 0,
+        eyeOpen,
       })
     } else {
       const angry = mood === 'angry'
-      const claws = mood === 'angry' ? clamp01((time - 0.12) / 0.42) : 0
       drawStanding(ctx, {
         walking,
         walkPhase,
@@ -1368,8 +1474,12 @@ export function createGingerCatPainter(gridSize = CAT_GRID) {
         lookX,
         lookY,
         blink,
-        claws,
+        claws: clawsOpt ?? (angry ? clamp01((time - 0.12) / 0.42) : 0),
         loving: mood === 'eating',
+        frontFace,
+        stand,
+        anger: anger ?? (angry ? 1 : 0),
+        eyeOpen,
       })
     }
 
@@ -1515,28 +1625,96 @@ export function getGingerCatFrame({ gridSize = CAT_GRID, mood = 'awake', frame =
       mood: 'stirring',
       wake: clamp01(time / spec.duration),
     })
+  } else if (resolved === 'stretching') {
+    const t = clamp01(time / spec.duration)
+    // The stand itself rises a beat after the dissolve starts, so while the
+    // two poses are mixed they are also geometrically aligned (both lying).
+    const stand = smooth(STRETCH_RISE_START, STRETCH_RISE_END, t)
+    if (t < STRETCH_WAKE_BLEND_END) {
+      // Roused sleeper dissolves into the first stretch movement instead of
+      // snapping her eyes shut and dropping her head.
+      painter.paintBlend(
+        {
+          dir: 1,
+          walking: false,
+          time: CAT_ANIM.stirring.duration + time,
+          mood: 'stirring',
+          wake: 1,
+        },
+        { dir: 1, walking: false, time, mood: 'stretching' },
+        smooth(0, STRETCH_WAKE_BLEND_END, t),
+      )
+    } else if (t < STRETCH_STAND_BLEND_START) {
+      painter.paint({ dir: 1, walking: false, time, mood: 'stretching' })
+    } else {
+      // She rises from the relaxed stretch into a full stand while lifting her
+      // lids; at t -> 1 this is exactly frame 0 of `looking`.
+      painter.paintBlend(
+        { dir: 1, walking: false, time, mood: 'stretching' },
+        {
+          dir: 1,
+          walking: false,
+          time,
+          mood: 'looking',
+          stand,
+          frontFace: 0,
+          anger: 0,
+          claws: 0,
+          eyeOpen: smooth(STRETCH_RISE_START, STRETCH_RISE_END, t),
+          lookX: 0,
+          lookY: 0,
+        },
+        smooth(STRETCH_STAND_BLEND_START, STRETCH_STAND_BLEND_END, t),
+      )
+    }
   } else if (resolved === 'looking') {
-    // Wide-eyed gaze straight at the visitor before she snaps angry.
+    // Wide-eyed gaze straight at the visitor: she turns her head from the
+    // window to face the screen, then fixes a warning stare that hands
+    // straight into `angry`.
     const t = clamp01(time / spec.duration)
     const lookX = t < 0.3 ? lerp(0.8, 0, t / 0.3) : 0
     const lookY = t > 0.65 ? -0.35 : 0
     painter.paint({
       dir: 1,
       walking: false,
-      time,
+      time: LOOKING_TIME_OFFSET + time,
       mood: 'looking',
+      stand: 1,
+      frontFace: smooth(0, 0.55, time),
+      anger: 0,
+      claws: 0,
+      eyeOpen: 1,
       lookX,
       lookY,
       blink: time > 0.95 && time < 1.15,
     })
-  } else if (resolved === 'stretching') {
-    // Solid opaque stretch + yawn (no alpha cross-dissolve ghosting).
-    painter.paint({ dir: 1, walking: false, time, mood: 'stretching' })
   } else if (resolved === 'angry') {
-    // Solid opaque angry hiss with claws rolling out.
-    painter.paint({ dir: 1, walking: false, time, mood: 'angry' })
+    // Calm -> puffed, hissing, claws rolling out. Starts from the exact
+    // looking end pose (same clock, front-facing, no anger) and holds full
+    // fury until the leap takes over.
+    const anger = smooth(0.02, 0.42, time)
+    const claws = clamp01((time - 0.2) / 0.5)
+    painter.paint({
+      dir: 1,
+      walking: false,
+      time: ANGRY_TIME_OFFSET + time,
+      mood: 'angry',
+      stand: 1,
+      frontFace: 1,
+      anger,
+      claws,
+      eyeOpen: 1,
+      lookX: 0,
+      lookY: lerp(-0.35, 0, smooth(0, 0.35, time)),
+    })
   } else if (resolved === 'leaping') {
-    painter.paint({ dir: 1, walking: false, time, mood: 'leaping' })
+    painter.paint({
+      dir: 1,
+      walking: false,
+      time,
+      clock: LEAP_TIME_OFFSET + time,
+      mood: 'leaping',
+    })
   } else {
     painter.paint({ dir: 1, walking: false, time, mood: resolved })
   }

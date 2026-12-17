@@ -5,9 +5,14 @@ import AdminLogin from '../../components/admin/AdminLogin'
 import Loader from '../../components/common/Loader'
 import { authService } from '../../services/authService'
 
+const hasResetToken = () => {
+  if (typeof window === 'undefined') return false
+  return new URLSearchParams(window.location.search).has('reset')
+}
+
 const AdminPage = () => {
   const [authState, setAuthState] = useState(() =>
-    authService.getToken() ? 'checking' : 'guest',
+    hasResetToken() ? 'guest' : authService.getToken() ? 'checking' : 'guest',
   )
   const [username, setUsername] = useState('')
 

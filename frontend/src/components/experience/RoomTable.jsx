@@ -616,8 +616,9 @@ const RoomTable = ({ on, onToggle }) => {
             style={{ opacity: on ? 1 : 0 }}
           />
 
-          {/* enlarged lantern (the stack of books above is now interactive) */}
-          <g transform="translate(138 176) scale(1.3) translate(-138 -176)">
+          {/* lantern — sized to sit comfortably on the tabletop (the stack of
+              books beside it is interactive and draggable) */}
+          <g transform="translate(138 176) scale(1.12) translate(-138 -176)">
             {/* lantern halo */}
             <circle
               className="lamp-bulb-glow"

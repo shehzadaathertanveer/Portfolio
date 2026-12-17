@@ -29,7 +29,7 @@ const CastleBackdrop = () => {
     <svg
       className="castle-backdrop"
       viewBox="0 0 1440 900"
-      preserveAspectRatio="xMidYMid slice"
+      preserveAspectRatio="xMidYMax slice"
       aria-hidden="true"
       focusable="false"
     >

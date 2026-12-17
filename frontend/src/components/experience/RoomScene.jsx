@@ -141,7 +141,7 @@ const RoomScene = ({ phase, onWake, onSkip, catName = 'Luna' }) => {
       </div>
 
       <div className="relative z-10 mx-auto flex h-full w-full max-w-[1400px] flex-col px-5 pb-4 pt-5 sm:px-8 lg:px-10">
-        <header className="relative flex shrink-0 items-center justify-between gap-4">
+        <header className="relative z-10 flex shrink-0 items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <span className="font-serif text-xl leading-none text-parchment">
               SA<span className="text-gold">.</span>

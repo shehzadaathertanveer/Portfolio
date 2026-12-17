@@ -7,11 +7,21 @@ export const PROFILE = {
   location: 'Lahore, Pakistan',
   tagline:
     'Web developer in Lahore, Pakistan — I build responsive web interfaces and complete full-stack applications, from the first layout to the deployed product.',
-  email: 'shehzadaather@gmail.com',
-  phone: '+92 300 0000000',
+  email: 'shehzadaathertanveer@gmail.com',
+  phone: '',
   github: 'https://github.com/shehzadaathertanveer',
   linkedin: 'https://www.linkedin.com/in/shehzada-ather',
 }
+
+// Defaults for the studio-managed social links; overridden by /api/settings.
+export const DEFAULT_SOCIALS = {
+  github: PROFILE.github,
+  linkedin: PROFILE.linkedin,
+  email: PROFILE.email,
+  phone: PROFILE.phone,
+}
+
+export const ADMIN_EMAIL = 'shehzadaathertanveer@gmail.com'
 
 export const DEFAULT_CAT_NAME = 'Luna'
 

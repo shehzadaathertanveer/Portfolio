@@ -1,10 +1,20 @@
 import { contactService } from '../services/contact.service.js'
+import { sendContactNotification } from '../services/email.service.js'
 import { ApiError } from '../utils/ApiError.js'
 import { ApiResponse } from '../utils/ApiResponse.js'
 
 export const sendMessage = async (req, res) => {
   const { name, email, subject, message } = req.body
   const saved = await contactService.create({ name, email, subject, message })
+
+  // The message is already safely stored; an email hiccup should never fail
+  // the visitor's submission.
+  try {
+    await sendContactNotification(saved)
+  } catch (error) {
+    console.error('[contact] Failed to send notification email:', error.message)
+  }
+
   res.status(201).json(new ApiResponse(201, saved, 'Message sent successfully'))
 }
 

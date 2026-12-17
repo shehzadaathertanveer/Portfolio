@@ -2,7 +2,7 @@ import { Project } from '../models/Project.js'
 import { ApiError } from '../utils/ApiError.js'
 
 export const MAX_STARRED_PROJECTS = 4
-const MAX_GALLERY_IMAGES = 8
+export const MAX_PROJECT_IMAGES = 12
 const urlPattern = /^https?:\/\/.+/
 
 const sanitizePayload = (payload = {}) => {
@@ -12,7 +12,6 @@ const sanitizePayload = (payload = {}) => {
     next.images = next.images
       .map((url) => String(url).trim())
       .filter((url) => urlPattern.test(url))
-      .slice(0, MAX_GALLERY_IMAGES)
   }
   return next
 }
@@ -30,6 +29,13 @@ const assertStarLimit = async (payload, currentId) => {
   }
 }
 
+const assertImageLimit = (imageUrl, images) => {
+  const total = (imageUrl ? 1 : 0) + (images?.length ?? 0)
+  if (total > MAX_PROJECT_IMAGES) {
+    throw new ApiError(400, `You can add up to ${MAX_PROJECT_IMAGES} images per project.`)
+  }
+}
+
 export const projectService = {
   getAll: ({ featured } = {}) => {
     const filter = {}
@@ -44,12 +50,19 @@ export const projectService = {
   create: async (payload) => {
     const data = sanitizePayload(payload)
     await assertStarLimit(data)
+    assertImageLimit(data.imageUrl, data.images)
     return Project.create(data)
   },
 
   update: async (id, payload) => {
     const data = sanitizePayload(payload)
     await assertStarLimit(data, id)
+    const existing = await Project.findById(id)
+    if (!existing) return null
+    const nextImageUrl =
+      data.imageUrl !== undefined ? data.imageUrl : (existing.imageUrl ?? '')
+    const nextImages = data.images !== undefined ? data.images : (existing.images ?? [])
+    assertImageLimit(String(nextImageUrl).trim(), nextImages)
     return Project.findByIdAndUpdate(id, data, {
       returnDocument: 'after',
       runValidators: true,
