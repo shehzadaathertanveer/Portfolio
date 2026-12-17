@@ -103,8 +103,9 @@ const FeedCat = ({ catName = 'Luna' }) => {
     const previousCursor = document.body.style.cursor
     document.body.style.cursor = 'crosshair'
 
-    const startX = window.innerWidth / 2
-    const startY = window.innerHeight - 130
+    const saved = window.__lunaPos
+    const startX = saved?.x ?? window.innerWidth / 2
+    const startY = saved?.y ?? window.innerHeight - 130
     const cat = { x: startX, y: startY }
     let dir = 1
     pointer.current = {
@@ -134,6 +135,7 @@ const FeedCat = ({ catName = 'Luna' }) => {
 
     const onPointerDown = (event) => {
       if (droppedRef.current || eatingRef.current) return
+      if (event.target instanceof Element && event.target.closest('.feed-cancel-btn')) return
       if (event.button !== undefined && event.button !== 0 && event.pointerType === 'mouse') return
       event.preventDefault()
       event.stopPropagation()
@@ -268,9 +270,17 @@ const FeedCat = ({ catName = 'Luna' }) => {
                 <span>{catName} is on her way to the treat…</span>
               )
             ) : (
-              <span>
-                Move the pointer — <strong>click</strong> (or tap) to drop the treat
-                <span className="hidden sm:inline"> · Esc to cancel</span>
+              <span className="inline-flex flex-wrap items-center justify-center gap-2">
+                <span>
+                  Move pointer — <strong>click</strong> (or tap) to drop treat
+                </span>
+                <button
+                  type="button"
+                  onClick={reset}
+                  className="feed-cancel-btn pointer-events-auto cursor-pointer rounded-full border border-gold/35 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-gold-light hover:border-gold hover:bg-gold/15"
+                >
+                  Cancel
+                </button>
               </span>
             )}
           </div>

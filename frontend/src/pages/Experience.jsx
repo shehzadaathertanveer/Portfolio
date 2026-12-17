@@ -29,7 +29,7 @@ const ROOM_PHASES = [
 ]
 
 const Experience = () => {
-  const { phase, worldStep, wakeCat, replay } = useIntroSequence()
+  const { phase, worldStep, wakeCat, skip, replay } = useIntroSequence()
   const { catName } = useCat()
   const { projects } = useProjects()
   useVisitTracker()
@@ -48,6 +48,7 @@ const Experience = () => {
   const revealed = phase === PHASE.REVEAL
   const siteVisible = revealed
   const roomVisible = ROOM_PHASES.includes(phase)
+  const sequencePlaying = phase !== PHASE.INTRO && phase !== PHASE.REVEAL
 
   useEffect(() => {
     if (revealed) return undefined
@@ -66,12 +67,48 @@ const Experience = () => {
     return () => root.removeAttribute('data-room-intro')
   }, [revealed])
 
+  // Scroll-triggered reveal observer for all .reveal-up blocks once the site appears.
+  useEffect(() => {
+    if (!siteVisible) return undefined
+    const nodes = Array.from(document.querySelectorAll('.reveal-up'))
+    if (nodes.length === 0) return undefined
+
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (reduced || typeof IntersectionObserver === 'undefined') {
+      nodes.forEach((node) => node.classList.add('is-revealed'))
+      return undefined
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-revealed')
+            observer.unobserve(entry.target)
+          }
+        }
+      },
+      { threshold: 0.08, rootMargin: '0px 0px -40px 0px' },
+    )
+
+    nodes.forEach((node) => {
+      const rect = node.getBoundingClientRect()
+      if (rect.top < window.innerHeight * 0.95) {
+        node.classList.add('is-revealed')
+      } else {
+        observer.observe(node)
+      }
+    })
+
+    return () => observer.disconnect()
+  }, [siteVisible])
+
   return (
     <>
       <GlassCursor />
 
       {siteVisible && (
-        <div id="top" className="relative min-h-screen bg-ink" aria-hidden={!revealed}>
+        <div id="top" className="relative min-h-dvh bg-ink" aria-hidden={!revealed}>
           <Navbar />
           <main>
             <IntroHero />
@@ -85,10 +122,10 @@ const Experience = () => {
         </div>
       )}
 
-      {roomVisible && <RoomScene phase={phase} onWake={wakeCat} catName={catName} />}
+      {roomVisible && (
+        <RoomScene phase={phase} onWake={wakeCat} onSkip={skip} catName={catName} />
+      )}
 
-      {/* The cat punches the window and the glass cracks, shatters and whites
-          out over the room. Nothing chaotic happens until the glass is gone. */}
       {phase === PHASE.ATTACK && <WindowBreak />}
 
       {phase === PHASE.CHAOS && <ShatterCanvas />}
@@ -98,6 +135,16 @@ const Experience = () => {
       )}
 
       {phase === PHASE.HALLWAY && <HauntedHallway catName={catName} />}
+
+      {sequencePlaying && !roomVisible && (
+        <button
+          type="button"
+          onClick={skip}
+          className="fixed right-4 top-4 z-[65] inline-flex items-center gap-2 rounded-full border border-gold/35 bg-ink/85 px-4 py-2 text-[10px] font-semibold uppercase tracking-[0.22em] text-gold-light backdrop-blur-md transition-colors hover:border-gold hover:bg-gold/15 hover:text-parchment focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70 sm:right-6 sm:top-6"
+        >
+          Skip intro <span aria-hidden="true">→</span>
+        </button>
+      )}
 
       {revealed && <FeedCat catName={catName} />}
     </>

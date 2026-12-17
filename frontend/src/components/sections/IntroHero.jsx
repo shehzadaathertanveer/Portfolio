@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import { useCat } from '../../context/CatContext'
 import { PROFILE } from '../../utils/constants'
 import Button from '../common/Button'
@@ -25,16 +26,25 @@ const HIGHLIGHTS = [
 ]
 
 /**
- * The editorial introduction to the portfolio. It no longer sits on the room
- * landing (that stage belongs to the playable objects); it is the first thing
- * the visitor sees after Luna breaks the castle and the meltdown lands them on
- * the real site.
+ * Editorial introduction to the portfolio — fluid typography, responsive layout
+ * and an interactive castle guardian card where Luna tracks the pointer and
+ * reacts when petted.
  */
 const IntroHero = () => {
   const { catName } = useCat()
+  const [petted, setPetted] = useState(false)
+  const timerRef = useRef(0)
+
+  useEffect(() => () => clearTimeout(timerRef.current), [])
+
+  const handlePet = () => {
+    setPetted(true)
+    clearTimeout(timerRef.current)
+    timerRef.current = window.setTimeout(() => setPetted(false), 1500)
+  }
 
   return (
-    <section id="intro" className="relative isolate overflow-hidden border-b border-white/[0.06]">
+    <section id="intro" className="castle-section relative isolate overflow-hidden border-b border-white/[0.06]">
       <div
         className="pointer-events-none absolute inset-0 -z-10"
         aria-hidden="true"
@@ -59,26 +69,25 @@ const IntroHero = () => {
         aria-hidden="true"
       />
 
-      <div className="relative mx-auto max-w-6xl px-5 pb-16 pt-14 sm:px-8 sm:pt-20 lg:pb-20">
+      <div className="relative mx-auto max-w-6xl px-5 pb-16 pt-12 sm:px-8 sm:pt-16 lg:pb-20 lg:pt-20">
         <div className="grid gap-12 lg:grid-cols-[1.12fr_0.88fr] lg:items-center lg:gap-16">
           <div className="reveal-up">
-            <p className="inline-flex flex-wrap items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.3em] text-gold">
+            <p className="inline-flex flex-wrap items-center gap-2.5 text-[11px] font-semibold uppercase tracking-[0.28em] text-gold">
               <span className="relative flex h-2 w-2" aria-hidden="true">
-                <span className="absolute inline-flex h-full w-full rounded-full bg-gold/60 opacity-60 motion-safe:animate-ping" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-gold" />
+                <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400/60 opacity-75 motion-safe:animate-ping" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
               </span>
               Open for work
-              <span className="h-px w-7 bg-gold/45" aria-hidden="true" />
+              <span className="h-px w-6 bg-gold/45" aria-hidden="true" />
               {PROFILE.location}
             </p>
 
-            <h1 className="mt-5 text-balance font-serif text-[3.3rem] leading-[0.92] tracking-[-0.02em] text-parchment sm:text-7xl lg:text-[5.6rem]">
-              {PROFILE.firstName} <span className="block italic text-gold-light sm:inline">
-                {PROFILE.lastName}
-              </span>
+            <h1 className="mt-5 text-balance font-serif text-[clamp(2.85rem,6.4vw,5.5rem)] leading-[0.94] tracking-[-0.02em] text-parchment">
+              {PROFILE.firstName}{' '}
+              <span className="block italic text-gold-light sm:inline">{PROFILE.lastName}</span>
             </h1>
 
-            <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.3em] text-mist/70">
+            <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.28em] text-mist/75">
               {PROFILE.role} · {PROFILE.education}
             </p>
 
@@ -113,7 +122,7 @@ const IntroHero = () => {
               </Button>
             </div>
 
-            <dl className="mt-10 grid max-w-lg grid-cols-3 gap-5 border-t border-white/[0.07] pt-6">
+            <dl className="mt-10 grid max-w-lg grid-cols-1 gap-4 border-t border-white/[0.07] pt-6 min-[400px]:grid-cols-3 sm:gap-5">
               {[
                 { label: 'Based in', value: 'Lahore, PK' },
                 { label: 'Focus', value: 'Full-stack web' },
@@ -131,18 +140,23 @@ const IntroHero = () => {
 
           <div
             className="reveal-up relative mx-auto w-full max-w-sm"
-            style={{ animationDelay: '0.12s' }}
+            style={{ '--reveal-delay': '0.1s' }}
           >
             <div
-              className="absolute -inset-4 rounded-[2.2rem] border border-gold/12"
+              className="pointer-events-none absolute -inset-3 rounded-[2.1rem] border border-gold/12 sm:-inset-4"
               aria-hidden="true"
             />
             <div
-              className="absolute -inset-8 -z-10 rounded-full bg-[radial-gradient(circle,rgba(200,169,106,0.14),transparent_66%)]"
+              className="pointer-events-none absolute -inset-8 -z-10 rounded-full bg-[radial-gradient(circle,rgba(200,169,106,0.14),transparent_66%)]"
               aria-hidden="true"
             />
-            <div className="relative overflow-hidden rounded-[1.7rem] border border-gold/30 bg-ink-card/95 shadow-[0_45px_110px_-45px_rgba(0,0,0,0.95)]">
-              <div className="relative flex h-72 items-end justify-center overflow-hidden bg-[radial-gradient(ellipse_72%_82%_at_50%_18%,rgba(120,150,205,0.28),transparent_70%),radial-gradient(ellipse_60%_50%_at_80%_96%,rgba(200,169,106,0.12),transparent_72%)] px-8 pb-6">
+            <button
+              type="button"
+              onClick={handlePet}
+              aria-label={`Pet ${catName} the castle guardian`}
+              className="castle-panel group relative block w-full overflow-hidden text-left transition-transform duration-300 hover:-translate-y-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70"
+            >
+              <div className="relative flex h-64 items-end justify-center overflow-hidden bg-[radial-gradient(ellipse_72%_82%_at_50%_18%,rgba(120,150,205,0.26),transparent_70%),radial-gradient(ellipse_60%_50%_at_80%_96%,rgba(200,169,106,0.12),transparent_72%)] px-8 pb-6 sm:h-72">
                 <div
                   className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-gold/50 to-transparent"
                   aria-hidden="true"
@@ -151,46 +165,60 @@ const IntroHero = () => {
                   className="pointer-events-none absolute inset-3 rounded-[1.2rem] border border-gold/15"
                   aria-hidden="true"
                 />
-                <span className="pointer-events-none absolute left-6 top-5 text-[9px] font-semibold uppercase tracking-[0.28em] text-gold/75">
-                  The studio guardian
+                <span className="pointer-events-none absolute left-6 top-5 text-[9px] font-semibold uppercase tracking-[0.28em] text-gold/80">
+                  The Castle Guardian
                 </span>
-                <span className="pointer-events-none absolute right-6 top-5 font-mono text-[9px] uppercase tracking-[0.2em] text-mist/50">
+                <span className="pointer-events-none absolute right-6 top-5 font-mono text-[9px] uppercase tracking-[0.2em] text-mist/55">
                   Nº 01
                 </span>
-                <GingerCat mood="awake" className="badge-luna relative w-full max-w-[250px]" />
+
+                {petted && (
+                  <span className="speech-bubble speech-pop pointer-events-none absolute right-10 top-14 z-10 text-sm">
+                    purr~ ♥
+                  </span>
+                )}
+
+                <GingerCat
+                  mood={petted ? 'eating' : 'awake'}
+                  lookAtPointer={!petted}
+                  className="badge-luna relative w-full max-w-[240px] transition-transform duration-300 group-hover:scale-[1.03]"
+                />
               </div>
-              <div className="border-t border-gold/15 bg-ink/45 px-6 py-5">
+
+              <div className="border-t border-gold/15 bg-ink/50 px-6 py-5">
                 <div className="flex items-baseline justify-between gap-3">
                   <p className="font-serif text-2xl leading-tight text-parchment">
-                    {catName}, <span className="italic text-gold-light">studio cat</span>
+                    {catName}, <span className="italic text-gold-light">castle guardian</span>
                   </p>
-                  <span className="text-[9px] font-semibold uppercase tracking-[0.2em] text-mist/55">
-                    On duty
+                  <span className="text-[9px] font-semibold uppercase tracking-[0.2em] text-gold/75">
+                    {petted ? 'Purring ♥' : 'Tap to pet'}
                   </span>
                 </div>
                 <p className="mt-1.5 text-sm leading-relaxed text-mist">
-                  She guards the castle and the inbox. Feed her a treat while you browse the work.
+                  She guards the castle keep and the inbox. Move your cursor to watch her follow, or feed her a treat below.
                 </p>
               </div>
-            </div>
-            <span className="absolute -right-3 -top-3 inline-flex items-center gap-1.5 rounded-full border border-gold/40 bg-ink px-3 py-1.5 text-[9px] font-semibold uppercase tracking-[0.2em] text-gold-light shadow-lg">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
-              Open for work
-            </span>
+            </button>
           </div>
         </div>
 
-        <div className="reveal-up mt-14 grid gap-4 border-t border-white/[0.07] pt-7 sm:grid-cols-3 sm:gap-8">
+        <div
+          className="reveal-up mt-14 grid gap-4 border-t border-white/[0.07] pt-7 sm:grid-cols-3 sm:gap-6"
+          style={{ '--reveal-delay': '0.16s' }}
+        >
           {HIGHLIGHTS.map((item, index) => (
-            <div key={item.label} className="flex items-start gap-3.5">
+            <div
+              key={item.label}
+              className="castle-panel flex items-start gap-3.5 p-4"
+            >
               <span
-                className="mt-0.5 font-mono text-[10px] font-semibold tracking-[0.16em] text-gold/70"
+                className="mt-0.5 font-mono text-[10px] font-semibold tracking-[0.16em] text-gold/75"
                 aria-hidden="true"
               >
                 {String(index + 1).padStart(2, '0')}
               </span>
               <div>
-                <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-parchment/85">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-parchment/90">
                   {item.label}
                 </p>
                 <p className="mt-1 text-sm leading-relaxed text-mist/85">{item.copy}</p>

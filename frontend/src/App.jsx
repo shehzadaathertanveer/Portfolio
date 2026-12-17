@@ -5,7 +5,7 @@ import AppRoutes from './routes/AppRoutes'
 const App = () => (
   <CatProvider>
     <AppRoutes />
-    <MicroPixelGingerCat gridSize={170} pixelSize={0.85} />
+    <MicroPixelGingerCat gridSize={170} pixelSize={1} />
   </CatProvider>
 )
 

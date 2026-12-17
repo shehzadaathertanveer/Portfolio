@@ -12,24 +12,24 @@ import RoomTable from './RoomTable'
 
 const random = createRandom(41)
 
-const DREAM_MOTES = Array.from({ length: 14 }, (_, id) => ({
+const DREAM_MOTES = Array.from({ length: 8 }, (_, id) => ({
   id,
-  left: Number((4 + random() * 92).toFixed(1)),
-  top: Number((34 + random() * 62).toFixed(1)),
-  size: Number((3 + random() * 6).toFixed(1)),
-  x: Math.round((random() - 0.5) * 70),
-  y: Math.round(90 + random() * 170),
-  duration: Number((11 + random() * 12).toFixed(1)),
-  delay: Number((-random() * 18).toFixed(1)),
-  alpha: Number((0.28 + random() * 0.4).toFixed(2)),
-  cool: random() > 0.68,
+  left: Number((6 + random() * 88).toFixed(1)),
+  top: Number((34 + random() * 60).toFixed(1)),
+  size: Number((3 + random() * 5).toFixed(1)),
+  x: Math.round((random() - 0.5) * 64),
+  y: Math.round(90 + random() * 150),
+  duration: Number((12 + random() * 10).toFixed(1)),
+  delay: Number((-random() * 16).toFixed(1)),
+  alpha: Number((0.26 + random() * 0.34).toFixed(2)),
+  cool: random() > 0.65,
 }))
 
 const CAT_MOOD = {
   [PHASE.INTRO]: 'sleeping',
-  [PHASE.STIR]: 'sleeping',
+  [PHASE.STIR]: 'stirring',
   [PHASE.STRETCH]: 'stretching',
-  [PHASE.AWAKE]: 'awake',
+  [PHASE.AWAKE]: 'looking',
   [PHASE.CLAWS]: 'angry',
   [PHASE.ATTACK]: 'leaping',
 }
@@ -37,6 +37,7 @@ const CAT_MOOD = {
 const CAT_BUBBLE = {
   [PHASE.STIR]: '…',
   [PHASE.STRETCH]: 'aaaawn…',
+  [PHASE.AWAKE]: '…?!',
   [PHASE.CLAWS]: 'HSSSS!',
 }
 
@@ -47,7 +48,7 @@ const clamp01 = (value) => Math.max(0, Math.min(1, value))
  * the stage belongs to the playable objects — the sleeping cat, the casement
  * window, the sliding velvet curtains and the brass lantern.
  */
-const RoomScene = ({ phase, onWake, catName = 'Luna' }) => {
+const RoomScene = ({ phase, onWake, onSkip, catName = 'Luna' }) => {
   const [stirring, setStirring] = useState(false)
   const [windowOpen, setWindowOpen] = useState(false)
   const [lampOn, setLampOn] = useState(true)
@@ -62,13 +63,12 @@ const RoomScene = ({ phase, onWake, catName = 'Luna' }) => {
   useEffect(
     () =>
       preloadGingerCatMoods([
+        'sleeping',
+        'stirring',
         'stretching',
-        'awake',
+        'looking',
         'angry',
         'leaping',
-        'sleeping',
-        'walk',
-        'eating',
       ]),
     [],
   )
@@ -141,19 +141,32 @@ const RoomScene = ({ phase, onWake, catName = 'Luna' }) => {
       </div>
 
       <div className="relative z-10 mx-auto flex h-full w-full max-w-[1400px] flex-col px-5 pb-4 pt-5 sm:px-8 lg:px-10">
-        <header className="relative flex shrink-0 items-center justify-between">
-          <span className="font-serif text-xl leading-none text-parchment">
-            SA<span className="text-gold">.</span>
-          </span>
-          <span className="inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.28em] text-mist/75">
-            <span className="h-1.5 w-1.5 rounded-full bg-gold/80" aria-hidden="true" />
-            {PROFILE.location}
-          </span>
+        <header className="relative flex shrink-0 items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <span className="font-serif text-xl leading-none text-parchment">
+              SA<span className="text-gold">.</span>
+            </span>
+            <span className="hidden items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.28em] text-mist/75 sm:inline-flex">
+              <span className="h-1.5 w-1.5 rounded-full bg-gold/80" aria-hidden="true" />
+              {PROFILE.location}
+            </span>
+          </div>
+          {onSkip && (
+            <button
+              type="button"
+              onClick={onSkip}
+              className="inline-flex items-center gap-2 rounded-full border border-gold/30 bg-ink/75 px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-gold-light backdrop-blur-sm transition-colors hover:border-gold hover:bg-gold/15 hover:text-parchment focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70"
+            >
+              Skip to portfolio <span aria-hidden="true">→</span>
+            </button>
+          )}
         </header>
 
         <div className="room-main">
           <div className="room-orbit">
-            <CastleBanner />
+            <div className="room-flank room-flank--left">
+              <CastleBanner />
+            </div>
 
             <div className="window-stage">
               <WindowScene open={windowOpen} onToggle={() => setWindowOpen((value) => !value)} />
@@ -203,20 +216,30 @@ const RoomScene = ({ phase, onWake, catName = 'Luna' }) => {
               </div>
 
               {phase === PHASE.INTRO && (
-                <div
-                  className="pointer-events-none absolute left-[60%] top-[60%] font-serif italic text-gold-light/85"
-                  aria-hidden="true"
-                >
-                  <span className="cat-zzz absolute text-sm" style={{ '--zzz-delay': '0s' }}>
-                    z
-                  </span>
-                  <span className="cat-zzz absolute -left-3 -top-4 text-base" style={{ '--zzz-delay': '0.75s' }}>
-                    z
-                  </span>
-                  <span className="cat-zzz absolute -left-6 -top-8 text-lg" style={{ '--zzz-delay': '1.5s' }}>
-                    Z
-                  </span>
-                </div>
+                <>
+                  <div
+                    className="pointer-events-none absolute left-[60%] top-[60%] font-serif italic text-gold-light/85"
+                    aria-hidden="true"
+                  >
+                    <span className="cat-zzz absolute text-sm" style={{ '--zzz-delay': '0s' }}>
+                      z
+                    </span>
+                    <span className="cat-zzz absolute -left-3 -top-4 text-base" style={{ '--zzz-delay': '0.75s' }}>
+                      z
+                    </span>
+                    <span className="cat-zzz absolute -left-6 -top-8 text-lg" style={{ '--zzz-delay': '1.5s' }}>
+                      Z
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={wake}
+                    className="room-wake-pill"
+                  >
+                    <span className="room-wake-dot" aria-hidden="true" />
+                    Tap to wake {catName}
+                  </button>
+                </>
               )}
 
               {bubble && (
@@ -226,8 +249,10 @@ const RoomScene = ({ phase, onWake, catName = 'Luna' }) => {
               )}
             </div>
 
-            {/* carved table and castle lantern to the right of the window */}
-            <RoomTable on={lampOn} onToggle={() => setLampOn((value) => !value)} />
+            {/* carved table and castle lantern centered to the right of the window */}
+            <div className="room-flank room-flank--right">
+              <RoomTable on={lampOn} onToggle={() => setLampOn((value) => !value)} />
+            </div>
           </div>
         </div>
 

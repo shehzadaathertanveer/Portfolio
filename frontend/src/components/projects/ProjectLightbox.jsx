@@ -45,6 +45,10 @@ const ProjectLightbox = ({ project, index = 0, origin, onClose }) => {
     if (!reduceRef.current) setFlying(true)
   }, [origin])
 
+  const closeTimerRef = useRef(0)
+
+  useEffect(() => () => clearTimeout(closeTimerRef.current), [])
+
   const requestClose = useCallback(() => {
     if (closingRef.current) return
     if (reduceRef.current) {
@@ -53,6 +57,7 @@ const ProjectLightbox = ({ project, index = 0, origin, onClose }) => {
     }
     closingRef.current = true
     setClosing(true)
+    closeTimerRef.current = window.setTimeout(onClose, 400)
   }, [onClose])
 
   // scroll lock, focus handling and keyboard controls
@@ -100,12 +105,10 @@ const ProjectLightbox = ({ project, index = 0, origin, onClose }) => {
 
   const handleFrameAnimEnd = (event) => {
     if (event.target !== event.currentTarget) return
-    if (closingRef.current) onClose()
-  }
-
-  const handleBackdropAnimEnd = (event) => {
-    if (event.target !== event.currentTarget) return
-    if (closingRef.current) onClose()
+    if (closingRef.current) {
+      clearTimeout(closeTimerRef.current)
+      onClose()
+    }
   }
 
   const frameClass = `zoom-frame ${flying && !closing ? 'is-flying' : ''} ${
@@ -130,7 +133,6 @@ const ProjectLightbox = ({ project, index = 0, origin, onClose }) => {
         aria-label="Close project"
         tabIndex={-1}
         onClick={requestClose}
-        onAnimationEnd={handleBackdropAnimEnd}
       />
 
       <div className="lightbox-inner">

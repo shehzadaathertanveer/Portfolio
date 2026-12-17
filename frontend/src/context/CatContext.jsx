@@ -26,8 +26,21 @@ export const CatProvider = ({ children }) => {
   }, [])
 
   useEffect(() => {
-    refresh()
-  }, [refresh])
+    let cancelled = false
+    settingService
+      .get()
+      .then((response) => {
+        if (cancelled) return
+        const name = response.data?.catName
+        if (name) setCatName(name)
+      })
+      .catch(() => {
+        // Keep the default name if the API is asleep.
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   return (
     <CatContext.Provider value={{ catName, setCatName, refresh }}>

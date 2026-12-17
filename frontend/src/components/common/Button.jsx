@@ -1,10 +1,10 @@
 const variants = {
   primary:
-    'bg-gold text-ink shadow-[0_14px_34px_-16px_rgba(200,169,106,0.75)] hover:bg-gold-light active:translate-y-px',
+    'border border-gold-light/40 bg-gradient-to-b from-gold-light via-gold to-[#a8864a] text-ink shadow-[inset_0_1px_0_rgba(255,250,235,0.6),0_14px_34px_-16px_rgba(200,169,106,0.8)] hover:brightness-110 active:translate-y-px',
   outline:
-    'border border-gold/35 text-parchment hover:border-gold hover:bg-gold/[0.06] hover:text-gold-light',
+    'border border-gold/35 bg-ink-card/60 text-parchment shadow-[inset_0_1px_0_rgba(255,240,205,0.08)] hover:border-gold hover:bg-gold/[0.08] hover:text-gold-light',
   ghost: 'text-mist hover:text-gold-light',
-  quiet: 'border border-white/10 text-mist hover:border-gold/40 hover:text-parchment',
+  quiet: 'border border-gold/20 text-mist hover:border-gold/45 hover:text-parchment',
 }
 
 const Button = ({

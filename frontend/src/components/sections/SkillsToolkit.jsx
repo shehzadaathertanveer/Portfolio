@@ -1,5 +1,3 @@
-import Button from '../common/Button'
-
 const SKILL_GROUPS = [
   {
     title: 'Frontend',
@@ -91,7 +89,7 @@ const PROCESS = [
  * of the portfolio.
  */
 const SkillsToolkit = () => (
-  <section id="skills" className="relative isolate overflow-hidden border-y border-gold/10 bg-ink-soft py-20 sm:py-24 lg:py-28">
+  <section id="skills" className="castle-section relative isolate overflow-hidden border-y border-gold/10 bg-ink-soft py-20 sm:py-24 lg:py-28">
     <div
       className="pointer-events-none absolute inset-0 -z-10"
       aria-hidden="true"
@@ -121,8 +119,8 @@ const SkillsToolkit = () => (
         {SKILL_GROUPS.map((group, index) => (
           <article
             key={group.title}
-            className="reveal-up rounded-2xl border border-white/[0.08] bg-ink-card/70 p-6 shadow-[0_34px_80px_-48px_rgba(0,0,0,0.95)]"
-            style={{ animationDelay: `${index * 0.07}s` }}
+            className="reveal-up castle-panel p-6"
+            style={{ '--reveal-delay': `${index * 0.07}s` }}
           >
             <div className="flex items-start justify-between gap-4">
               <div>
@@ -140,7 +138,7 @@ const SkillsToolkit = () => (
               {group.skills.map((skill) => (
                 <li
                   key={skill}
-                  className="rounded-lg border border-white/[0.09] bg-white/[0.03] px-2.5 py-1.5 text-[12px] font-medium text-parchment/85"
+                  className="rounded-lg border border-white/[0.09] bg-white/[0.03] px-2.5 py-1.5 text-[12px] font-medium text-parchment/85 transition-colors hover:border-gold/35 hover:text-gold-light"
                 >
                   {skill}
                 </li>
@@ -171,7 +169,7 @@ const SkillsToolkit = () => (
           {SERVICES.map((service, index) => (
             <article
               key={service.title}
-              className="group relative flex flex-col rounded-2xl border border-white/[0.07] bg-ink/55 p-5 transition-colors hover:border-gold/35 hover:bg-gold/[0.045] sm:p-6"
+              className="castle-panel group relative flex flex-col p-5 sm:p-6"
             >
               <span className="font-mono text-[10px] tracking-[0.22em] text-gold/80">
                 {String(index + 1).padStart(2, '0')}
@@ -212,10 +210,11 @@ const SkillsToolkit = () => (
         </div>
 
         <ol className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {PROCESS.map((item) => (
+          {PROCESS.map((item, index) => (
             <li
               key={item.step}
-              className="relative rounded-2xl border border-white/[0.07] bg-ink-card/60 p-5"
+              className="reveal-up castle-panel relative p-5"
+              style={{ '--reveal-delay': `${index * 0.06}s` }}
             >
               <span className="font-serif text-4xl leading-none text-gold/35">{item.step}</span>
               <h4 className="mt-4 text-sm font-semibold text-parchment">{item.title}</h4>
@@ -223,27 +222,6 @@ const SkillsToolkit = () => (
             </li>
           ))}
         </ol>
-      </div>
-
-      {/* CTA */}
-      <div className="mt-14 flex flex-col items-start justify-between gap-5 rounded-3xl border border-gold/25 bg-gradient-to-br from-gold/[0.12] via-ink-card/80 to-ink-card/60 px-6 py-6 sm:flex-row sm:items-center sm:px-8 sm:py-7">
-        <div>
-          <p className="font-serif text-2xl leading-tight text-parchment sm:text-3xl">
-            Have a project or role in mind? <span className="italic text-gold-light">Let&apos;s talk.</span>
-          </p>
-          <p className="mt-1.5 text-sm text-mist">
-            Send a short note with what you need and I&apos;ll get back to you.
-          </p>
-        </div>
-        <Button as="a" href="#contact" className="group shrink-0">
-          Get in touch
-          <span
-            className="ml-1 inline-block transition-transform duration-300 group-hover:translate-x-0.5"
-            aria-hidden="true"
-          >
-            →
-          </span>
-        </Button>
       </div>
     </div>
   </section>

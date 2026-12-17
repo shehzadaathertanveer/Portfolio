@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { NAV_LINKS, PROFILE } from '../../utils/constants'
 
 const SECTION_IDS = NAV_LINKS.map((link) => link.href.slice(1))
@@ -6,22 +6,29 @@ const SECTION_IDS = NAV_LINKS.map((link) => link.href.slice(1))
 const Navbar = () => {
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState('')
+  const [scrolled, setScrolled] = useState(false)
+  const progressRef = useRef(null)
 
-  // Highlight the section currently in view so visitors always know where they are.
+  // Track active section and scroll progress cleanly via rAF.
   useEffect(() => {
     let raf = 0
     const update = () => {
       raf = 0
+      const scrollTop = window.scrollY
+      const docHeight = document.documentElement.scrollHeight - window.innerHeight
+      const ratio = docHeight > 0 ? Math.min(1, Math.max(0, scrollTop / docHeight)) : 0
+      if (progressRef.current) {
+        progressRef.current.style.transform = `scaleX(${ratio.toFixed(4)})`
+      }
+      setScrolled(scrollTop > 16)
+
       const line = 140
       let current = ''
       for (const id of SECTION_IDS) {
         const el = document.getElementById(id)
         if (el && el.getBoundingClientRect().top <= line) current = `#${id}`
       }
-      if (
-        window.innerHeight + window.scrollY >=
-        document.documentElement.scrollHeight - 4
-      ) {
+      if (window.innerHeight + scrollTop >= document.documentElement.scrollHeight - 4) {
         current = NAV_LINKS[NAV_LINKS.length - 1].href
       }
       setActive((prev) => (prev === current ? prev : current))
@@ -50,16 +57,25 @@ const Navbar = () => {
   }, [open])
 
   return (
-    <header className="sticky top-0 z-40 border-b border-white/[0.06] bg-ink/95">
-      <nav className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4 sm:px-8">
+    <header
+      className={`castle-nav sticky top-0 z-40 border-b transition-colors duration-300 backdrop-blur-md ${
+        scrolled
+          ? 'border-gold/15 bg-ink/88 shadow-[0_12px_32px_-20px_rgba(0,0,0,0.9)]'
+          : 'border-white/[0.06] bg-ink/75'
+      }`}
+    >
+      <nav className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3.5 sm:px-8 sm:py-4">
         <a
           href="#top"
-          className="group inline-flex items-baseline gap-2 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70"
+          className="group inline-flex items-center gap-2.5 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70"
         >
+          <span
+            className="hidden h-2 w-2 rotate-45 border border-gold/80 bg-gold/30 transition-transform duration-300 group-hover:rotate-90 sm:inline-block"
+            aria-hidden="true"
+          />
           <span className="font-serif text-2xl leading-none text-parchment">
             Shehzada <span className="italic text-gold-light">Ather</span>
           </span>
-          <span className="hidden h-1.5 w-1.5 rounded-full bg-gold transition-colors group-hover:bg-gold-light sm:inline-block" aria-hidden="true" />
         </a>
 
         <ul className="hidden items-center gap-8 md:flex">
@@ -84,7 +100,7 @@ const Navbar = () => {
         <div className="hidden items-center gap-3 md:flex">
           <a
             href="#contact"
-            className="inline-flex items-center gap-2 rounded-lg bg-gold px-4 py-2 text-xs font-bold uppercase tracking-[0.16em] text-ink shadow-[0_12px_28px_-14px_rgba(200,169,106,0.8)] transition-colors hover:bg-gold-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-light focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+            className="inline-flex items-center gap-2 rounded-lg border border-gold-light/40 bg-gradient-to-b from-gold-light via-gold to-[#a8864a] px-4 py-2 text-xs font-bold uppercase tracking-[0.16em] text-ink shadow-[inset_0_1px_0_rgba(255,250,235,0.55),0_12px_28px_-14px_rgba(200,169,106,0.85)] transition-all hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-light focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
           >
             Hire Me
           </a>
@@ -109,7 +125,7 @@ const Navbar = () => {
       </nav>
 
       {open && (
-        <div id="mobile-nav" className="border-t border-white/[0.06] px-5 pb-4 pt-2 md:hidden">
+        <div id="mobile-nav" className="border-t border-white/[0.06] bg-ink/95 px-5 pb-4 pt-2 md:hidden">
           <ul className="space-y-1">
             {NAV_LINKS.map((link) => {
               const isActive = active === link.href
@@ -141,6 +157,12 @@ const Navbar = () => {
         </div>
       )}
 
+      <div
+        ref={progressRef}
+        aria-hidden="true"
+        className="pointer-events-none h-px w-full origin-left bg-gradient-to-r from-gold/60 via-gold-light to-gold/40 will-change-transform"
+        style={{ transform: 'scaleX(0)' }}
+      />
       <span className="sr-only">{PROFILE.name} — {PROFILE.role}</span>
     </header>
   )

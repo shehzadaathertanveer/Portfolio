@@ -24,7 +24,7 @@ const ProjectsWall = () => {
   const handleClose = useCallback(() => setSelected(null), [])
 
   return (
-    <section id="projects" className="relative isolate overflow-hidden py-20 sm:py-24 lg:py-28">
+    <section id="projects" className="castle-section relative isolate overflow-hidden py-20 sm:py-24 lg:py-28">
       <div className="absolute inset-0 -z-20" aria-hidden="true">
         <BrickWall />
       </div>

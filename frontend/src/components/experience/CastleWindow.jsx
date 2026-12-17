@@ -194,12 +194,6 @@ const WindowScene = ({ open, onToggle }) => {
         <filter id={id('soft')} x="-30%" y="-30%" width="160%" height="160%">
           <feGaussianBlur stdDeviation="8" />
         </filter>
-        <filter id={id('blur2')} x="-40%" y="-40%" width="180%" height="180%">
-          <feGaussianBlur stdDeviation="2.2" />
-        </filter>
-        <filter id={id('blur5')} x="-30%" y="-30%" width="160%" height="160%">
-          <feGaussianBlur stdDeviation="5" />
-        </filter>
       </defs>
 
       {/* rod above the arch */}
@@ -280,14 +274,14 @@ const WindowScene = ({ open, onToggle }) => {
         <circle cx="374" cy="288" r="2.8" fill="#c7ad7e" opacity="0.26" />
         <circle cx="382" cy="296" r="2.2" fill="#c7ad7e" opacity="0.2" />
 
-        {/* drifting clouds */}
+        {/* drifting clouds (pure opacity shapes — no SVG filter blur overhead) */}
         <g className="cloud-drift" style={{ '--cloud-duration': '24s' }}>
-          <ellipse cx="248" cy="288" rx="76" ry="11" fill="#a9bfe0" opacity="0.15" filter={`url(#${id('blur2')})`} />
-          <ellipse cx="292" cy="300" rx="52" ry="7" fill="#a9bfe0" opacity="0.11" filter={`url(#${id('blur2')})`} />
+          <ellipse cx="248" cy="288" rx="76" ry="11" fill="#a9bfe0" opacity="0.13" />
+          <ellipse cx="292" cy="300" rx="52" ry="7" fill="#a9bfe0" opacity="0.09" />
         </g>
         <g className="cloud-drift" style={{ '--cloud-duration': '31s', '--cloud-delay': '-7s' }}>
-          <ellipse cx="366" cy="392" rx="66" ry="9" fill="#a9bfe0" opacity="0.14" filter={`url(#${id('blur2')})`} />
-          <ellipse cx="200" cy="418" rx="58" ry="8" fill="#a9bfe0" opacity="0.09" filter={`url(#${id('blur2')})`} />
+          <ellipse cx="366" cy="392" rx="66" ry="9" fill="#a9bfe0" opacity="0.12" />
+          <ellipse cx="200" cy="418" rx="58" ry="8" fill="#a9bfe0" opacity="0.08" />
         </g>
 
         {/* distant ridge + a far castle silhouette */}
@@ -503,13 +497,13 @@ const WindowScene = ({ open, onToggle }) => {
           stroke="rgba(180, 202, 238, 0.1)"
           strokeWidth="1.2"
         />
-        <path d="M 16 696 H 584 V 742 H 16 Z" fill="#050912" opacity="0.45" filter={`url(#${id('blur5')})`} />
+        <path d="M 16 696 H 584 V 734 H 16 Z" fill="#050912" opacity="0.28" />
         <rect x="16" y="674" width="568" height="24" rx="2" fill={`url(#${id('sillFront')})`} />
         <path d="M 34 650 H 566 L 584 674 H 16 Z" fill={`url(#${id('sillTop')})`} />
         <line x1="34" y1="650.8" x2="566" y2="650.8" stroke="rgba(230, 240, 255, 0.32)" strokeWidth="1.4" />
         <line x1="16" y1="674.8" x2="584" y2="674.8" stroke="rgba(230, 240, 255, 0.16)" strokeWidth="1.2" />
         <line x1="92" y1="686" x2="508" y2="686" stroke="rgba(200, 169, 106, 0.28)" strokeWidth="1.2" />
-        <path d="M 16 698 H 584 V 716 H 16 Z" fill="#000" opacity="0.35" filter={`url(#${id('blur5')})`} />
+        <path d="M 16 698 H 584 V 714 H 16 Z" fill="#000" opacity="0.22" />
       </g>
 
       {/* entire glass is the toggle target */}

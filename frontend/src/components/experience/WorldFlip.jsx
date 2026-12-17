@@ -10,11 +10,11 @@ const IntroWorld = ({ catName }) => (
         Shehzada <em>Ather</em>.
       </span>
       <span className="world-links">
-        <span>Intro</span>
-        <span>Projects</span>
+        <span>Keep</span>
+        <span>Gallery</span>
         <span>Contact</span>
       </span>
-      <span className="world-hire">Hire Me</span>
+      <span className="world-hire">Send Envoy</span>
     </div>
     <div className="world-hero">
       <p className="world-eyebrow">Full-stack developer · Lahore</p>
@@ -36,7 +36,7 @@ const IntroWorld = ({ catName }) => (
       </div>
     </div>
     <div className="world-cat-card">
-      <span className="world-cat-label">Studio companion</span>
+      <span className="world-cat-label">Castle guardian</span>
       <span className="world-cat-name">{catName}</span>
       <span className="world-cat-dots">· · ·</span>
     </div>
@@ -115,9 +115,10 @@ const ProjectsWorld = ({ projects = [] }) => {
  * the flip stays light and never touches the live page underneath.
  */
 const WorldFlip = ({ step, catName, projects = [] }) => {
+  const isExitFlash = step >= WORLD_CYCLES * 2
   const isIntro = step % 2 === 0
   const cycle = Math.min(WORLD_CYCLES, Math.floor(step / 2) + 1)
-  const speed = 1 - (cycle - 1) * 0.18
+  const speed = 1 - (cycle - 1) * 0.16
 
   return (
     <div
@@ -125,7 +126,7 @@ const WorldFlip = ({ step, catName, projects = [] }) => {
       data-world={isIntro ? 'intro' : 'projects'}
       aria-hidden="true"
     >
-      <div key={step} className="worlds-stage" style={{ animationDuration: `${Math.max(0.14, speed)}s` }}>
+      <div key={step} className="worlds-stage" style={{ animationDuration: `${Math.max(0.18, speed)}s` }}>
         {isIntro ? <IntroWorld catName={catName} /> : <ProjectsWorld projects={projects} />}
       </div>
 
@@ -145,6 +146,7 @@ const WorldFlip = ({ step, catName, projects = [] }) => {
 
       <div className="worlds-frame" />
       <div className="worlds-vignette" />
+      {isExitFlash && <div className="worlds-exit-flash" />}
     </div>
   )
 }

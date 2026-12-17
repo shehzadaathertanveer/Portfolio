@@ -1,27 +1,28 @@
 import { useEffect, useState } from 'react'
 import GingerCat from './GingerCat'
 
-// Must match PHASE_DURATIONS[PHASE.HALLWAY] (16500ms) in useIntroSequence.
-export const HALLWAY_SCHEDULE = [
-  { at: 0, stage: 'wander' }, // ghost drifts across the far wall 0–2.6s
-  { at: 2600, stage: 'hand' }, // a bony hand grips the side window 2.6–4.4s
-  { at: 4400, stage: 'stare' }, // lightning: ghost at the far end stares out 4.4–6.2s
-  { at: 6200, stage: 'approach' }, // lightning: ghost drifts closer 6.2–8.8s
-  { at: 8800, stage: 'rush' }, // ghost rushes the screen 8.8–10.2s
-  { at: 10200, stage: 'scare' }, // Luna leaps in and chases it off 10.2–12.4s
-  { at: 12400, stage: 'door' }, // doors open, Luna walks through, camera follows 12.4–15.6s
-  { at: 15600, stage: 'flash' }, // white wash into the revealed site 15.6–16.5s
+// Must match PHASE_DURATIONS[PHASE.HALLWAY] (19200ms) in useIntroSequence.
+// Slow, well-defined beats so the visitor can read every scare.
+const SCHEDULE = [
+  { at: 0, stage: 'wander' }, // sheet ghost drifts slowly through the walls (0–3.4s)
+  { at: 3400, stage: 'quiet' }, // the ghost has gone; the hall holds its breath (3.4–4.8s)
+  { at: 4800, stage: 'hand' }, // bony hand grips the side window (4.8–7.2s)
+  { at: 7200, stage: 'stare' }, // lightning: ghost at the far end stares out (7.2–9.6s)
+  { at: 9600, stage: 'approach' }, // ghost drifts slowly down the hall (9.6–12.0s)
+  { at: 12000, stage: 'rush' }, // ghost lunges closer (12.0–14.2s)
+  { at: 14200, stage: 'scare' }, // Luna leaps in and chases it off (14.2–16.4s)
+  { at: 16400, stage: 'door' }, // doors open, Luna walks through (16.4–18.2s)
+  { at: 18200, stage: 'flash' }, // bright wash into the castle portfolio (18.2–19.2s)
 ]
-const SCHEDULE = HALLWAY_SCHEDULE
 
 const VIEW_W = 1440
 const VIEW_H = 900
 
 // Narrow far wall = a much longer, deeper corridor.
-const FAR_LEFT = 632
-const FAR_RIGHT = 808
-const FAR_TOP = 286
-const FAR_BOTTOM = 616
+const FAR_LEFT = 656
+const FAR_RIGHT = 784
+const FAR_TOP = 300
+const FAR_BOTTOM = 606
 
 /* ---- perspective helpers for the corridor's side walls ---- */
 const wallTop = (x) => (FAR_TOP / FAR_LEFT) * x
@@ -66,10 +67,11 @@ const lancetPath = (cx, top, bottom, width) => {
 }
 
 const WINDOWS = [
-  { cx: 82, width: 78, topR: 0.2, botR: 0.83 },
-  { cx: 236, width: 56, topR: 0.22, botR: 0.83 },
-  { cx: 376, width: 38, topR: 0.25, botR: 0.83 },
-  { cx: 494, width: 26, topR: 0.28, botR: 0.83 },
+  { cx: 74, width: 76, topR: 0.2, botR: 0.84 },
+  { cx: 208, width: 56, topR: 0.215, botR: 0.84 },
+  { cx: 318, width: 42, topR: 0.235, botR: 0.84 },
+  { cx: 414, width: 31, topR: 0.255, botR: 0.84 },
+  { cx: 496, width: 22, topR: 0.275, botR: 0.84 },
 ].map(({ cx, width, topR, botR }) => {
   const topMost = wallTop(cx)
   const bottomMost = wallBottom(cx)
@@ -86,7 +88,7 @@ const WINDOWS = [
   }
 })
 
-const PILLARS = [0.26, 0.5, 0.7, 0.86].map((t) => {
+const PILLARS = [0.24, 0.42, 0.57, 0.7, 0.83].map((t) => {
   const x = FAR_LEFT * t
   return {
     t,
@@ -124,9 +126,9 @@ const CEILING_RIBS = [0.26, 0.46, 0.62, 0.76, 0.88, 1].map((t) => {
 })
 
 const DOOR_FRAME_PATH =
-  'M 660 616 L 660 432 Q 660 354 720 298 Q 780 354 780 432 L 780 616 Z'
+  'M 680 606 L 680 434 Q 680 372 720 326 Q 760 372 760 434 L 760 606 Z'
 const DOOR_PATH =
-  'M 674 616 L 674 426 Q 674 366 720 318 Q 766 366 766 426 L 766 616 Z'
+  'M 690 606 L 690 430 Q 690 382 720 344 Q 750 382 750 430 L 750 606 Z'
 
 const GHOST_EYES = [
   { cx: 56, cy: 88, rx: 12, ry: 16 },
@@ -459,7 +461,7 @@ const CorridorScene = () => (
       ))}
     </g>
     <polygon
-      points={`690,${FAR_BOTTOM} 750,${FAR_BOTTOM} 944,${VIEW_H} 496,${VIEW_H}`}
+      points={`700,${FAR_BOTTOM} 740,${FAR_BOTTOM} 944,${VIEW_H} 496,${VIEW_H}`}
       fill="url(#hallRunner)"
       opacity="0.94"
     />
@@ -504,7 +506,7 @@ const CorridorScene = () => (
     />
     {/* faint far-wall cracks */}
     <path
-      d="M 642 318 L 650 344 L 640 362 M 798 380 L 790 402 L 800 418"
+      d="M 664 330 L 672 356 L 662 374 M 776 388 L 768 410 L 778 426"
       fill="none"
       stroke="rgba(2,5,10,0.55)"
       strokeWidth="1.8"
@@ -520,10 +522,10 @@ const CorridorScene = () => (
 
     {/* tiny sconces flanking the far door */}
     {[
-      { x: 645, d: '-0.6s' },
-      { x: 795, d: '-1.9s' },
+      { x: 666, d: '-0.6s' },
+      { x: 774, d: '-1.9s' },
     ].map((sconce) => (
-      <g key={sconce.x} transform={`translate(${sconce.x} 426) scale(0.55)`}>
+      <g key={sconce.x} transform={`translate(${sconce.x} 430) scale(0.5)`}>
         <circle cx="0" cy="-22" r="80" fill="url(#hallTorchGlow)" opacity="0.8" />
         <path d="M -4 8 L -2.5 44 H 2.5 L 4 8 Z" fill="#0a0705" />
         <path d="M -13 8 H 13 L 8 -1 H -8 Z" fill="#4a3519" />
@@ -536,71 +538,71 @@ const CorridorScene = () => (
     <circle
       className="door-portal-glow"
       cx="720"
-      cy="468"
-      r="310"
+      cy="470"
+      r="290"
       fill="url(#portalGlow)"
     />
     <g clipPath="url(#hallDoorClip)">
       <rect
         className="door-portal-core"
-        x="670"
-        y="310"
-        width="100"
-        height="310"
+        x="686"
+        y="336"
+        width="68"
+        height="278"
         fill="url(#portalCore)"
       />
 
       <g className="door-leaf door-leaf--left">
-        <rect x="674" y="314" width="46" height="304" fill="url(#doorWood)" />
+        <rect x="690" y="338" width="30" height="272" fill="url(#doorWood)" />
         <path
-          d="M 689 318 V 616 M 701 318 V 616"
+          d="M 700 342 V 606 M 710 342 V 606"
           stroke="rgba(12,7,3,0.64)"
-          strokeWidth="1.8"
+          strokeWidth="1.6"
         />
-        <rect x="674" y="376" width="46" height="8" fill="#18263a" opacity="0.85" />
-        <rect x="674" y="470" width="46" height="8" fill="#18263a" opacity="0.85" />
-        <rect x="674" y="566" width="46" height="8" fill="#18263a" opacity="0.85" />
-        {[681, 694, 707].map((x) => (
+        <rect x="690" y="388" width="30" height="6" fill="#18263a" opacity="0.85" />
+        <rect x="690" y="468" width="30" height="6" fill="#18263a" opacity="0.85" />
+        <rect x="690" y="548" width="30" height="6" fill="#18263a" opacity="0.85" />
+        {[696, 705, 714].map((x) => (
           <g key={x}>
-            <circle cx={x} cy="371" r="1.8" fill="rgba(200,169,106,0.5)" />
-            <circle cx={x} cy="475" r="1.8" fill="rgba(200,169,106,0.5)" />
-            <circle cx={x} cy="571" r="1.8" fill="rgba(200,169,106,0.5)" />
+            <circle cx={x} cy="385" r="1.4" fill="rgba(200,169,106,0.5)" />
+            <circle cx={x} cy="472" r="1.4" fill="rgba(200,169,106,0.5)" />
+            <circle cx={x} cy="552" r="1.4" fill="rgba(200,169,106,0.5)" />
           </g>
         ))}
         <circle
-          cx="710"
-          cy="502"
-          r="5.5"
+          cx="716"
+          cy="496"
+          r="4"
           fill="none"
           stroke="rgba(200,169,106,0.78)"
-          strokeWidth="2.2"
+          strokeWidth="1.8"
         />
       </g>
 
       <g className="door-leaf door-leaf--right">
-        <rect x="720" y="314" width="46" height="304" fill="url(#doorWood)" />
+        <rect x="720" y="338" width="30" height="272" fill="url(#doorWood)" />
         <path
-          d="M 731 318 V 616 M 743 318 V 616 M 755 318 V 616"
+          d="M 730 342 V 606 M 740 342 V 606"
           stroke="rgba(12,7,3,0.64)"
-          strokeWidth="1.8"
+          strokeWidth="1.6"
         />
-        <rect x="720" y="376" width="46" height="8" fill="#18263a" opacity="0.85" />
-        <rect x="720" y="470" width="46" height="8" fill="#18263a" opacity="0.85" />
-        <rect x="720" y="566" width="46" height="8" fill="#18263a" opacity="0.85" />
-        {[733, 746, 759].map((x) => (
+        <rect x="720" y="388" width="30" height="6" fill="#18263a" opacity="0.85" />
+        <rect x="720" y="468" width="30" height="6" fill="#18263a" opacity="0.85" />
+        <rect x="720" y="548" width="30" height="6" fill="#18263a" opacity="0.85" />
+        {[726, 735, 744].map((x) => (
           <g key={x}>
-            <circle cx={x} cy="371" r="1.8" fill="rgba(200,169,106,0.5)" />
-            <circle cx={x} cy="475" r="1.8" fill="rgba(200,169,106,0.5)" />
-            <circle cx={x} cy="571" r="1.8" fill="rgba(200,169,106,0.5)" />
+            <circle cx={x} cy="385" r="1.4" fill="rgba(200,169,106,0.5)" />
+            <circle cx={x} cy="472" r="1.4" fill="rgba(200,169,106,0.5)" />
+            <circle cx={x} cy="552" r="1.4" fill="rgba(200,169,106,0.5)" />
           </g>
         ))}
         <circle
-          cx="730"
-          cy="502"
-          r="5.5"
+          cx="724"
+          cy="496"
+          r="4"
           fill="none"
           stroke="rgba(200,169,106,0.78)"
-          strokeWidth="2.2"
+          strokeWidth="1.8"
         />
       </g>
     </g>
@@ -778,16 +780,19 @@ const HauntedHallway = () => {
             </div>
           </div>
 
-          {/* Luna leaps in to chase the ghost away, then walks through the door */}
-          {catVisible && (
-            <div className="hallway-cat-wrap">
-              {stage === 'scare' && <span className="hallway-cat-bubble">HSSSS!</span>}
-              <div className="hallway-cat">
-                <GingerCat mood={catMood} className="hallway-cat-canvas" />
-              </div>
-            </div>
-          )}
         </div>
+
+        {/* Luna leaps in to chase the ghost away, then walks through the door.
+            Kept outside the zooming world so the camera push never balloons or
+            crops her. */}
+        {catVisible && (
+          <div className="hallway-cat-wrap">
+            {stage === 'scare' && <span className="hallway-cat-bubble">HSSSS!</span>}
+            <div className="hallway-cat">
+              <GingerCat mood={catMood} className="hallway-cat-canvas" />
+            </div>
+          </div>
+        )}
 
         {/* drifting fog */}
         <div className="hallway-fog hallway-fog--a" />
@@ -799,6 +804,7 @@ const HauntedHallway = () => {
         <div className="hallway-lightning hallway-lightning--b" />
         <div className="hallway-lightning hallway-lightning--c" />
 
+        <div className="hallway-enter-flash" />
         <div className="hallway-flash" />
         <div className="hallway-vignette" />
         <p className="hallway-caption">

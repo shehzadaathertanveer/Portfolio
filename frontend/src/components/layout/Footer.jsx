@@ -9,10 +9,14 @@ const socials = [
 ]
 
 const Footer = ({ onReplay }) => (
-  <footer className="border-t border-white/[0.06] bg-ink">
+  <footer className="castle-footer relative border-t border-gold/15 bg-ink">
+    <div
+      className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-gold/45 to-transparent"
+      aria-hidden="true"
+    />
     <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-5 px-5 py-9 sm:px-8 md:flex-row">
-      <p className="text-center font-serif text-lg text-parchment/80 sm:text-left">
-        © {YEAR} {PROFILE.name}. <span className="text-mist">Full-stack web developer · Lahore, Pakistan.</span>
+      <p className="text-center font-serif text-lg text-parchment/85 sm:text-left">
+        © {YEAR} {PROFILE.name}. <span className="text-mist">The Night Keep · Lahore, Pakistan.</span>
       </p>
 
       <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-3 text-[11px] font-semibold uppercase tracking-[0.22em]">
@@ -30,9 +34,9 @@ const Footer = ({ onReplay }) => (
           <button
             type="button"
             onClick={onReplay}
-            className="inline-flex items-center gap-2 rounded-full border border-gold/25 px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-parchment/85 transition-colors hover:border-gold hover:bg-gold/[0.06] hover:text-gold-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70"
+            className="inline-flex items-center gap-2 rounded-full border border-gold/30 bg-ink-card/70 px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-gold-light transition-colors hover:border-gold hover:bg-gold/[0.1] hover:text-parchment focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70"
           >
-            <span aria-hidden="true">↻</span> Replay intro
+            <span aria-hidden="true">↻</span> Return to Keep
           </button>
         )}
       </div>

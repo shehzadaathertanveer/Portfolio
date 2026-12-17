@@ -14,10 +14,10 @@ export const PHASE = {
   REVEAL: 'reveal',
 }
 
-// The meltdown flips between the intro world and the projects world, four
-// cycles, each one faster than the last, before the hallway takes over.
-export const WORLD_STEPS = [480, 480, 350, 350, 250, 250, 170, 170]
-export const WORLD_CYCLES = WORLD_STEPS.length / 2
+// The meltdown flips between the intro world and the projects world, five
+// fast cycles before a final bright flash hands off to the haunted hallway.
+export const WORLD_STEPS = [230, 230, 190, 190, 160, 160, 130, 130, 110, 110, 520]
+export const WORLD_CYCLES = 5
 export const WORLD_TOTAL_MS = WORLD_STEPS.reduce((sum, step) => sum + step, 0)
 
 const NEXT_PHASE = {
@@ -30,20 +30,18 @@ const NEXT_PHASE = {
   [PHASE.HALLWAY]: PHASE.REVEAL,
 }
 
-// Wake-up story (deliberately unhurried so she really wakes up):
-// stir -> slow stretch + yawn that settles back onto her paws -> looks around
-// -> claws out -> winds up and punches the window; the glass cracks, shatters
-// and whites out -> rapid flashing meltdown (flashing only, no cards) ->
-// multiverse flips -> the East Wing corridor -> the site fades in through the
-// light of the open door.
+// Deliberate, well-defined wake-up & spooky hallway story (skippable anytime):
+// stir (2.6s) -> stretch + yawn (4.2s) -> look at screen (3s) -> claws out (2.2s)
+// -> window punch & shatter (2.6s) -> chaos (2s) -> world flips + bright flash
+// (~1.8s) -> slow spooky East Wing corridor (19.2s) -> castle portfolio reveal.
 export const PHASE_DURATIONS = {
-  [PHASE.STIR]: 900,
-  [PHASE.STRETCH]: 3200,
-  [PHASE.AWAKE]: 1600,
-  [PHASE.CLAWS]: 1500,
-  [PHASE.ATTACK]: 2400,
-  [PHASE.CHAOS]: 3000,
-  [PHASE.HALLWAY]: 16500,
+  [PHASE.STIR]: 2600,
+  [PHASE.STRETCH]: 4200,
+  [PHASE.AWAKE]: 3000,
+  [PHASE.CLAWS]: 2200,
+  [PHASE.ATTACK]: 2600,
+  [PHASE.CHAOS]: 2000,
+  [PHASE.HALLWAY]: 19200,
 }
 
 const prefersReducedMotion = () =>
@@ -61,7 +59,18 @@ export const useIntroSequence = () => {
   const [worldStep, setWorldStep] = useState(0)
 
   const wakeCat = useCallback(() => {
+    if (prefersReducedMotion()) {
+      sessionStorage.setItem(INTRO_KEY, '1')
+      setPhase(PHASE.REVEAL)
+      return
+    }
     setPhase((current) => (current === PHASE.INTRO ? PHASE.STIR : current))
+  }, [])
+
+  const skip = useCallback(() => {
+    sessionStorage.setItem(INTRO_KEY, '1')
+    setWorldStep(0)
+    setPhase(PHASE.REVEAL)
   }, [])
 
   const replay = useCallback(() => {
@@ -71,18 +80,12 @@ export const useIntroSequence = () => {
   }, [])
 
   useEffect(() => {
-    // Reduced motion never plays the meltdown: clicking the cat in the quiet
-    // room (after an explicit replay) hands straight over to the revealed page.
-    if (phase !== PHASE.INTRO && phase !== PHASE.REVEAL && prefersReducedMotion()) {
-      sessionStorage.setItem(INTRO_KEY, '1')
-      setPhase(PHASE.REVEAL)
-      return undefined
-    }
+    if (phase === PHASE.INTRO || phase === PHASE.REVEAL) return undefined
 
     if (phase === PHASE.WORLDS) {
       if (worldStep >= WORLD_STEPS.length) {
-        setPhase(PHASE.HALLWAY)
-        return undefined
+        const timer = setTimeout(() => setPhase(PHASE.HALLWAY), 0)
+        return () => clearTimeout(timer)
       }
       const timer = setTimeout(() => setWorldStep((step) => step + 1), WORLD_STEPS[worldStep])
       return () => clearTimeout(timer)
@@ -102,5 +105,5 @@ export const useIntroSequence = () => {
     return () => clearTimeout(timer)
   }, [phase, worldStep])
 
-  return { phase, worldStep, wakeCat, replay }
+  return { phase, worldStep, wakeCat, skip, replay }
 }

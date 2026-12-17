@@ -80,7 +80,7 @@ const ContactSection = () => {
   const { catName } = useCat()
 
   return (
-    <section id="contact" className="relative overflow-hidden py-20 sm:py-28">
+    <section id="contact" className="castle-section relative overflow-hidden py-20 sm:py-28">
       <div
         className="pointer-events-none absolute inset-0"
         aria-hidden="true"
@@ -93,7 +93,7 @@ const ContactSection = () => {
       <div className="relative z-10 mx-auto max-w-6xl px-5 sm:px-8">
         <div className="grid gap-12 lg:grid-cols-[1fr_1.05fr] lg:gap-16">
           {/* Info column */}
-          <div>
+          <div className="reveal-up">
             <p className="inline-flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.34em] text-gold">
               <span className="h-px w-8 bg-gold/50" aria-hidden="true" />
               Contact
@@ -106,7 +106,7 @@ const ContactSection = () => {
               private inbox — I&apos;ll get back to you.
             </p>
 
-            <div className="mt-9 rounded-2xl border border-white/[0.08] bg-white/[0.025] p-5 sm:p-6">
+            <div className="castle-panel mt-9 p-5 sm:p-6">
               <div className="flex items-center gap-4">
                 <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-gold/30 bg-gradient-to-br from-gold/25 to-gold/[0.04] font-serif text-2xl leading-none text-gold-light">
                   SA
@@ -150,7 +150,8 @@ const ContactSection = () => {
           <form
             onSubmit={handleSubmit}
             noValidate={false}
-            className="self-start rounded-2xl border border-white/[0.08] bg-ink-card/90 p-6 shadow-[0_40px_90px_-40px_rgba(0,0,0,0.95)] sm:p-8"
+            className="reveal-up castle-panel self-start p-6 sm:p-8"
+            style={{ '--reveal-delay': '0.08s' }}
           >
             <div className="mb-6 flex items-baseline justify-between gap-4 border-b border-white/[0.06] pb-5">
               <h3 className="font-serif text-2xl text-parchment">Send a note</h3>

@@ -35,14 +35,18 @@ const bookBoxStyle = ({ x, y, w, h }) => ({
  */
 const TableBook = ({ book, wrapRef }) => {
   const [phase, setPhase] = useState('table')
-  const [transform, setTransform] = useState({ x: 0, y: 0, rot: book.restRot })
+  const [committed, setCommitted] = useState(() => ({ x: 0, y: 0, rot: book.restRot }))
+  const btnRef = useRef(null)
   const tfRef = useRef({ x: 0, y: 0, rot: book.restRot })
   const rafRef = useRef(0)
   const dragCleanupRef = useRef(null)
 
   const apply = (next) => {
     tfRef.current = next
-    setTransform(next)
+    const el = btnRef.current
+    if (el) {
+      el.style.transform = `translate3d(${next.x.toFixed(2)}px, ${next.y.toFixed(2)}px, 0) rotate(${next.rot.toFixed(2)}deg)`
+    }
   }
 
   const stopAnim = () => {
@@ -75,25 +79,26 @@ const TableBook = ({ book, wrapRef }) => {
     }
   }
 
-  const settleBack = (from) => {
+  const settleOnTable = (from, targetX, targetY) => {
     stopAnim()
     const started = performance.now()
-    const duration = 520
+    const duration = 420
     setPhase('settle')
     const step = (now) => {
       const t = Math.min(1, (now - started) / duration)
       const ease = 1 - (1 - t) ** 3
-      const wobble = Math.sin(t * Math.PI * 3) * (1 - t) * 4
+      const wobble = Math.sin(t * Math.PI * 2.5) * (1 - t) * 3
       apply({
-        x: from.x * (1 - ease),
-        y: from.y * (1 - ease),
+        x: from.x + (targetX - from.x) * ease,
+        y: from.y + (targetY - from.y) * ease,
         rot: from.rot + (book.restRot - from.rot) * ease + wobble,
       })
       if (t < 1) {
         rafRef.current = requestAnimationFrame(step)
       } else {
         rafRef.current = 0
-        apply({ x: 0, y: 0, rot: book.restRot })
+        apply({ x: targetX, y: targetY, rot: book.restRot })
+        setCommitted({ x: targetX, y: targetY, rot: book.restRot })
         setPhase('table')
       }
     }
@@ -103,7 +108,7 @@ const TableBook = ({ book, wrapRef }) => {
   const fallToFloor = (from, to, lift) => {
     stopAnim()
     const started = performance.now()
-    const duration = 700
+    const duration = 680
     setPhase('falling')
     const step = (now) => {
       const t = Math.min(1, (now - started) / duration)
@@ -118,6 +123,7 @@ const TableBook = ({ book, wrapRef }) => {
       } else {
         rafRef.current = 0
         apply({ x: to.x, y: to.y, rot: to.rot })
+        setCommitted({ x: to.x, y: to.y, rot: to.rot })
         setPhase('floor')
       }
     }
@@ -125,7 +131,7 @@ const TableBook = ({ book, wrapRef }) => {
   }
 
   const handlePointerDown = (event) => {
-    if (phase === 'floor' || phase === 'falling') return
+    if (phase === 'falling') return
     if (event.pointerType === 'mouse' && event.button !== 0) return
     const m = metrics()
     if (!m) return
@@ -180,29 +186,33 @@ const TableBook = ({ book, wrapRef }) => {
 
       const fresh = metrics()
       if (!fresh) {
-        settleBack(tfRef.current)
+        settleOnTable(tfRef.current, 0, 0)
         return
       }
       const current = tfRef.current
       const cx = fresh.baseCx + current.x
       const cy = fresh.baseCy + current.y
       const onTable =
-        cx >= fresh.w * 0.02 &&
-        cx <= fresh.w * 0.98 &&
-        cy >= fresh.h * 0.4 &&
-        cy <= fresh.h * 0.7
+        cx >= fresh.w * 0.04 &&
+        cx <= fresh.w * 0.96 &&
+        cy >= fresh.h * 0.32 &&
+        cy <= fresh.h * 0.72
 
       if (onTable) {
-        settleBack(current)
+        // Rest cleanly on the tabletop at the chosen horizontal spot.
+        const maxTableOffset = fresh.w * 0.32
+        const targetX = clampNum(current.x, -maxTableOffset * 0.45, maxTableOffset)
+        const targetY = clampNum(current.y, -18, 10)
+        settleOnTable(current, targetX, targetY)
         return
       }
 
       // Released past the table edge: carry the throw's momentum and let the
-      // book tumble down to the floor, then leave it there.
+      // book tumble down to the floor, where it remains grab-able.
       const dir =
         Math.abs(drag.vx) > 90 ? Math.sign(drag.vx) : drag.dx >= 0 || cx > fresh.w * 0.5 ? 1 : -1
       let targetCx = cx + clampNum(drag.vx * 0.13, -fresh.w * 0.7, fresh.w * 0.7)
-      if (Math.abs(drag.vx) < 90) targetCx += dir * fresh.w * 0.18
+      if (Math.abs(drag.vx) < 90) targetCx += dir * fresh.w * 0.14
       const targetClientX = clampNum(
         fresh.rect.left + targetCx,
         20 + fresh.bookW / 2,
@@ -230,19 +240,19 @@ const TableBook = ({ book, wrapRef }) => {
     }
   }
 
-  const gone = phase === 'floor' || phase === 'falling'
   return (
     <button
+      ref={btnRef}
       type="button"
       className={`table-book table-book--${book.id} ${phase === 'drag' ? 'is-dragging' : ''} ${
-        gone ? 'is-gone' : ''
+        phase === 'floor' ? 'is-floor' : ''
       }`}
       style={{
         ...bookBoxStyle(book),
-        transform: `translate3d(${transform.x.toFixed(2)}px, ${transform.y.toFixed(2)}px, 0) rotate(${transform.rot.toFixed(2)}deg)`,
+        transform: `translate3d(${committed.x.toFixed(2)}px, ${committed.y.toFixed(2)}px, 0) rotate(${committed.rot.toFixed(2)}deg)`,
       }}
-      aria-label={`Drag the ${book.label.toLowerCase()} off the table`}
-      title={`Drag the ${book.label.toLowerCase()} — throw it past the table edge`}
+      aria-label={`Move the ${book.label.toLowerCase()}`}
+      title={`Drag the ${book.label.toLowerCase()} anywhere — onto the floor or back on the table`}
       onClick={(event) => event.preventDefault()}
       onPointerDown={handlePointerDown}
       onDragStart={(event) => event.preventDefault()}
@@ -278,8 +288,83 @@ const RoomTable = ({ on, onToggle }) => {
   const springRef = useRef(0)
   const justToggledRef = useRef(false)
   const suppressTimerRef = useRef(0)
-  const [offset, setOffset] = useState({ x: 0, y: 0 })
   const [dragging, setDragging] = useState(false)
+
+  // Direct SVG element refs so cord dragging & spring-back never re-render React.
+  const cordRefs = useRef({
+    shadow: null,
+    gold: null,
+    dash: null,
+    glow: null,
+    pulse: null,
+    beadGroup: null,
+    tassel: null,
+    hitLine: null,
+    hitDot: null,
+  })
+
+  const paintCord = useCallback((next) => {
+    offsetRef.current = next
+    const beadX = CORD_REST.x + next.x
+    const beadY = CORD_REST.y + next.y
+    const vx = beadX - CORD_ANCHOR.x
+    const vy = beadY - CORD_ANCHOR.y
+    const cordLength = Math.hypot(vx, vy)
+    const ux = cordLength > 0.001 ? vx / cordLength : 0
+    const uy = cordLength > 0.001 ? vy / cordLength : 1
+    const tasselAngle = cordLength > 0.5 ? (Math.atan2(vy, vx) * 180) / Math.PI - 90 : 0
+    const stringEndX = (beadX - ux * 4.6).toFixed(2)
+    const stringEndY = (beadY - uy * 4.6).toFixed(2)
+    const dashStartX = (CORD_ANCHOR.x + ux * 5).toFixed(2)
+    const dashStartY = (CORD_ANCHOR.y + uy * 5).toFixed(2)
+    const dashEndX = (beadX - ux * 12.5).toFixed(2)
+    const dashEndY = (beadY - uy * 12.5).toFixed(2)
+    const hitEndX = (beadX + ux * 18).toFixed(2)
+    const hitEndY = (beadY + uy * 18).toFixed(2)
+    const bx = beadX.toFixed(2)
+    const by = beadY.toFixed(2)
+    const r = cordRefs.current
+
+    if (r.shadow) {
+      r.shadow.setAttribute('x2', stringEndX)
+      r.shadow.setAttribute('y2', stringEndY)
+      r.shadow.setAttribute('opacity', cordLength > 6 ? '0.92' : '0')
+    }
+    if (r.gold) {
+      r.gold.setAttribute('x2', stringEndX)
+      r.gold.setAttribute('y2', stringEndY)
+      r.gold.setAttribute('opacity', cordLength > 6 ? '1' : '0')
+    }
+    if (r.dash) {
+      r.dash.setAttribute('x1', dashStartX)
+      r.dash.setAttribute('y1', dashStartY)
+      r.dash.setAttribute('x2', dashEndX)
+      r.dash.setAttribute('y2', dashEndY)
+      r.dash.setAttribute('opacity', cordLength > 24 ? '0.9' : '0')
+    }
+    if (r.glow) {
+      r.glow.setAttribute('cx', bx)
+      r.glow.setAttribute('cy', by)
+    }
+    if (r.pulse) {
+      r.pulse.setAttribute('cx', bx)
+      r.pulse.setAttribute('cy', by)
+    }
+    if (r.beadGroup) {
+      r.beadGroup.setAttribute('transform', `translate(${bx} ${by})`)
+    }
+    if (r.tassel) {
+      r.tassel.setAttribute('transform', `translate(${bx} ${by}) rotate(${tasselAngle.toFixed(1)})`)
+    }
+    if (r.hitLine) {
+      r.hitLine.setAttribute('x2', hitEndX)
+      r.hitLine.setAttribute('y2', hitEndY)
+    }
+    if (r.hitDot) {
+      r.hitDot.setAttribute('cx', bx)
+      r.hitDot.setAttribute('cy', by)
+    }
+  }, [])
 
   const stopSpring = useCallback(() => {
     if (springRef.current) {
@@ -309,8 +394,7 @@ const RoomTable = ({ on, onToggle }) => {
       stopSpring()
       const fromLength = Math.hypot(from.x, from.y)
       if (fromLength <= 0.5) {
-        offsetRef.current = { x: 0, y: 0 }
-        setOffset({ x: 0, y: 0 })
+        paintCord({ x: 0, y: 0 })
         return
       }
       const startedAt = performance.now()
@@ -318,20 +402,17 @@ const RoomTable = ({ on, onToggle }) => {
         const t = Math.min(1, (now - startedAt) / 680)
         // Damped elastic return: snaps back quickly, wobbles slightly, settles.
         const k = Math.exp(-5.6 * t) * (0.72 + 0.28 * Math.cos(10 * t))
-        const next = { x: from.x * k, y: from.y * k }
-        offsetRef.current = next
-        setOffset(next)
+        paintCord({ x: from.x * k, y: from.y * k })
         if (t < 1) {
           springRef.current = requestAnimationFrame(run)
         } else {
           springRef.current = 0
-          offsetRef.current = { x: 0, y: 0 }
-          setOffset({ x: 0, y: 0 })
+          paintCord({ x: 0, y: 0 })
         }
       }
       springRef.current = requestAnimationFrame(run)
     },
-    [stopSpring],
+    [paintCord, stopSpring],
   )
 
   const handleCordPointerDown = (event) => {
@@ -363,9 +444,7 @@ const RoomTable = ({ on, onToggle }) => {
         nx = (nx / length) * CORD_MAX
         ny = (ny / length) * CORD_MAX
       }
-      const next = { x: nx, y: ny }
-      offsetRef.current = next
-      setOffset(next)
+      paintCord({ x: nx, y: ny })
     }
 
     const onEnd = (endEvent) => {
@@ -409,22 +488,17 @@ const RoomTable = ({ on, onToggle }) => {
     onToggle?.()
   }
 
-  const beadX = CORD_REST.x + offset.x
-  const beadY = CORD_REST.y + offset.y
-  const vx = beadX - CORD_ANCHOR.x
-  const vy = beadY - CORD_ANCHOR.y
-  const cordLength = Math.hypot(vx, vy)
-  const ux = cordLength > 0.001 ? vx / cordLength : 0
-  const uy = cordLength > 0.001 ? vy / cordLength : 1
-  const tasselAngle = cordLength > 0.5 ? (Math.atan2(vy, vx) * 180) / Math.PI - 90 : 0
-  const stringEndX = beadX - ux * 4.6
-  const stringEndY = beadY - uy * 4.6
-  const dashStartX = CORD_ANCHOR.x + ux * 5
-  const dashStartY = CORD_ANCHOR.y + uy * 5
-  const dashEndX = beadX - ux * 12.5
-  const dashEndY = beadY - uy * 12.5
-  const hitEndX = beadX + ux * 18
-  const hitEndY = beadY + uy * 18
+  const beadX = CORD_REST.x
+  const beadY = CORD_REST.y
+  const stringEndX = beadX
+  const stringEndY = beadY - 4.6
+  const dashStartX = CORD_ANCHOR.x
+  const dashStartY = CORD_ANCHOR.y + 5
+  const dashEndX = beadX
+  const dashEndY = beadY - 12.5
+  const hitEndX = beadX
+  const hitEndY = beadY + 18
+  const cordLength = CORD_REST.y - CORD_ANCHOR.y
 
   return (
     <div className="room-table-wrap" ref={wrapRef}>
@@ -660,6 +734,7 @@ const RoomTable = ({ on, onToggle }) => {
 
           {/* prominent braided string + bead, tracking the bead in any direction */}
           <line
+            ref={(el) => { cordRefs.current.shadow = el }}
             x1={CORD_ANCHOR.x}
             y1={CORD_ANCHOR.y}
             x2={stringEndX}
@@ -670,6 +745,7 @@ const RoomTable = ({ on, onToggle }) => {
             opacity={cordLength > 6 ? 0.92 : 0}
           />
           <line
+            ref={(el) => { cordRefs.current.gold = el }}
             x1={CORD_ANCHOR.x}
             y1={CORD_ANCHOR.y}
             x2={stringEndX}
@@ -680,6 +756,7 @@ const RoomTable = ({ on, onToggle }) => {
             opacity={cordLength > 6 ? 1 : 0}
           />
           <line
+            ref={(el) => { cordRefs.current.dash = el }}
             x1={dashStartX}
             y1={dashStartY}
             x2={dashEndX}
@@ -693,6 +770,7 @@ const RoomTable = ({ on, onToggle }) => {
 
           {/* soft halo + attention ring around the bead */}
           <circle
+            ref={(el) => { cordRefs.current.glow = el }}
             className="lamp-cord-glow"
             cx={beadX}
             cy={beadY}
@@ -702,6 +780,7 @@ const RoomTable = ({ on, onToggle }) => {
           />
           {!dragging && (
             <circle
+              ref={(el) => { cordRefs.current.pulse = el }}
               className="lamp-cord-pulse"
               cx={beadX}
               cy={beadY}
@@ -713,22 +792,28 @@ const RoomTable = ({ on, onToggle }) => {
           )}
 
           {/* big brass bead */}
-          <circle cx={beadX} cy={beadY} r="9.4" fill="#140c05" opacity="0.9" />
-          <circle
-            className="lamp-cord-bead"
-            cx={beadX}
-            cy={beadY}
-            r="7.4"
-            fill={`url(#${id('beadBig')})`}
-            stroke="rgba(255, 244, 214, 0.55)"
-            strokeWidth="0.9"
-          />
-          <circle cx={beadX - 2.3} cy={beadY - 2.4} r="1.9" fill="rgba(255, 252, 238, 0.88)" />
-          <circle cx={beadX + 3} cy={beadY + 2.6} r="1" fill="rgba(70, 45, 14, 0.55)" />
+          <g
+            ref={(el) => { cordRefs.current.beadGroup = el }}
+            transform={`translate(${beadX} ${beadY})`}
+          >
+            <circle cx="0" cy="0" r="9.4" fill="#140c05" opacity="0.9" />
+            <circle
+              className="lamp-cord-bead"
+              cx="0"
+              cy="0"
+              r="7.4"
+              fill={`url(#${id('beadBig')})`}
+              stroke="rgba(255, 244, 214, 0.55)"
+              strokeWidth="0.9"
+            />
+            <circle cx="-2.3" cy="-2.4" r="1.9" fill="rgba(255, 252, 238, 0.88)" />
+            <circle cx="3" cy="2.6" r="1" fill="rgba(70, 45, 14, 0.55)" />
+          </g>
 
           {/* tassel hanging along the pull direction */}
           <g
-            transform={`translate(${beadX.toFixed(2)} ${beadY.toFixed(2)}) rotate(${tasselAngle.toFixed(1)})`}
+            ref={(el) => { cordRefs.current.tassel = el }}
+            transform={`translate(${beadX} ${beadY}) rotate(0)`}
           >
             <path
               d="M -5.8 5.6 H 5.8 L 8.2 17.4 Q 0 21.6 -8.2 17.4 Z"
@@ -748,13 +833,20 @@ const RoomTable = ({ on, onToggle }) => {
 
           {/* generous invisible hit area along the whole chain and around the bead */}
           <line
+            ref={(el) => { cordRefs.current.hitLine = el }}
             className="lamp-cord-hit"
             x1={CORD_ANCHOR.x}
             y1={CORD_ANCHOR.y - 8}
             x2={hitEndX}
             y2={hitEndY}
           />
-          <circle className="lamp-cord-hit-dot" cx={beadX} cy={beadY} r="24" />
+          <circle
+            ref={(el) => { cordRefs.current.hitDot = el }}
+            className="lamp-cord-hit-dot"
+            cx={beadX}
+            cy={beadY}
+            r="24"
+          />
         </svg>
       </button>
 

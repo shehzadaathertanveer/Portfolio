@@ -183,10 +183,11 @@ const Curtain = ({ side, onCoverage }) => {
   }, [tick])
 
   useEffect(() => {
+    const state = stateRef.current
     applyTransform()
     onCoverage?.(side, 0)
     return () => {
-      if (stateRef.current.raf) cancelAnimationFrame(stateRef.current.raf)
+      if (state.raf) cancelAnimationFrame(state.raf)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])

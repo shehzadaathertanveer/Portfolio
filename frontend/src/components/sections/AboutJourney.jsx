@@ -34,7 +34,7 @@ const ROLES = ['Front-end Developer', 'Full-stack Developer (MERN)', 'Freelance 
  * is, what he builds and what kind of work he is looking for.
  */
 const AboutJourney = () => (
-  <section id="about" className="relative isolate overflow-hidden border-b border-white/[0.06] py-20 sm:py-24 lg:py-28">
+  <section id="about" className="castle-section relative isolate overflow-hidden border-b border-white/[0.06] py-20 sm:py-24 lg:py-28">
     <div
       className="pointer-events-none absolute inset-0 -z-10"
       aria-hidden="true"
@@ -59,8 +59,7 @@ const AboutJourney = () => (
             <p>
               I&apos;m <strong className="font-semibold text-parchment">{PROFILE.name}</strong>, a web
               developer and {PROFILE.education} based in {PROFILE.location}. I build responsive
-              responsive front-end interfaces and complete web applications with Node.js, Express
-              and MongoDB.
+              front-end interfaces and complete web applications with Node.js, Express and MongoDB.
             </p>
             <p>
               My work focuses on the details that make a product dependable: clear layouts that
@@ -90,8 +89,8 @@ const AboutJourney = () => (
           </div>
         </div>
 
-        <aside className="reveal-up lg:pt-6" style={{ animationDelay: '0.1s' }}>
-          <div className="rounded-3xl border border-gold/20 bg-ink-card/75 p-6 shadow-[0_40px_90px_-48px_rgba(0,0,0,0.95)] sm:p-7">
+        <aside className="reveal-up lg:pt-6" style={{ '--reveal-delay': '0.1s' }}>
+          <div className="castle-panel p-6 sm:p-7">
             <div className="flex items-center justify-between gap-4 border-b border-white/[0.07] pb-5">
               <div>
                 <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-gold">
@@ -167,7 +166,8 @@ const AboutJourney = () => (
           {STRENGTHS.map((item, index) => (
             <article
               key={item.title}
-              className="rounded-2xl border border-white/[0.07] bg-white/[0.022] p-5"
+              className="reveal-up castle-panel p-5"
+              style={{ '--reveal-delay': `${index * 0.06}s` }}
             >
               <span className="font-mono text-[10px] tracking-[0.22em] text-gold/80">
                 {String(index + 1).padStart(2, '0')}

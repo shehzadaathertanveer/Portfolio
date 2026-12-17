@@ -43,7 +43,10 @@ const ProjectFrame = ({ project, index = 0, onOpen }) => {
         : 'Selected work'
 
   return (
-    <article className="gallery-item">
+    <article
+      className="reveal-up gallery-item"
+      style={{ '--reveal-delay': `${(index % 3) * 0.07}s` }}
+    >
       <div className="relative w-full">
         <svg className="frame-wire" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true">
           <path

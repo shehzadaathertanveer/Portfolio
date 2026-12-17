@@ -1,16 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import GlitchChaos from './GlitchChaos'
 
-// Fits exactly inside the 3000ms CHAOS phase. The glass already cracked and
-// shattered in WindowBreak, so this picks up on the white hand-off with the
-// remaining shards, lasers and neon flash meltdown (flashing only, no project
-// cards), then closes on a white bloom that hands off to the world flips.
-const TOTAL = 3000
-const BURST_AT = 40
-const WHITE_HANDOFF_MS = 240
-const CLOSING_BLOOM_MS = 320
+// Fits exactly inside the 2000ms CHAOS phase.
+const TOTAL = 2000
+const BURST_AT = 20
+const WHITE_HANDOFF_MS = 200
+const CLOSING_BLOOM_MS = 280
 const GRAVITY = 420
-const MAX_PARTICLES = 170
+const MAX_PARTICLES = 75
+const GLASS = [
+  '214, 236, 255',
+  '178, 214, 255',
+  '240, 248, 255',
+  '206, 198, 255',
+  '255, 226, 234',
+]
 
 // Electric purple / red / green plus hot white and a little antique gold.
 const NEON = ['255, 45, 85', '57, 255, 136', '180, 92, 255', '255, 255, 255', '255, 209, 102', '92, 225, 230']
@@ -79,7 +83,7 @@ const buildShards = (ix, iy, width, height) => {
         vx: (dx / dist) * speed + (Math.random() - 0.5) * 140,
         vy: (dy / dist) * speed + (Math.random() - 0.5) * 140 - 70,
         rot: (Math.random() - 0.5) * 5.2,
-        tint: NEON[Math.floor(Math.random() * NEON.length)],
+        tint: GLASS[Math.floor(Math.random() * GLASS.length)],
         delay: Math.random() * 0.06,
       })
     }
@@ -109,19 +113,19 @@ const spawnBurst = (ix, iy) => {
 
 const buildLasers = (width, height, ix, iy) => {
   const len = Math.hypot(width, height) * 1.55
-  const burst = [0, 1, 2, 3].map((i) => ({
+  const burst = [0, 1, 2].map((i) => ({
     start: 0,
-    duration: 460 + Math.random() * 280,
+    duration: 420 + Math.random() * 240,
     cx: ix,
     cy: iy,
     angle: Math.random() * Math.PI,
     len,
     color: NEON[i % 3],
-    width: 4 + Math.random() * 4,
+    width: 3 + Math.random() * 3,
     drift: (Math.random() - 0.5) * 2.4,
     burst: true,
   }))
-  const sweeping = Array.from({ length: 12 }, (_, i) => ({
+  const sweeping = Array.from({ length: 8 }, (_, i) => ({
     start: 80 + i * 175 + Math.random() * 60,
     duration: 320 + Math.random() * 340,
     cx: width * (0.06 + Math.random() * 0.88),
@@ -186,8 +190,8 @@ const readWindowImpact = (width, height) => {
     const rect = stage.getBoundingClientRect()
     if (rect.width > 0 && rect.height > 0) {
       return {
-        x: rect.left + (386 / 600) * rect.width,
-        y: rect.top + (424 / 780) * rect.height,
+        x: rect.left + (398 / 600) * rect.width,
+        y: rect.top + (416 / 780) * rect.height,
       }
     }
   }
@@ -257,15 +261,15 @@ const ShatterCanvas = () => {
       ctx.save()
 
       // horizontal RGB glitch bars
-      const barCount = 2 + Math.floor(beatRand(world * 1.7) * 5)
+      const barCount = 1 + Math.floor(beatRand(world * 1.7) * 3)
       for (let i = 0; i < barCount; i += 1) {
         const seed = world * 13.3 + i * 7.1
         const barY = beatRand(seed) * height
-        const barH = 3 + beatRand(seed + 1.3) * 54
+        const barH = 3 + beatRand(seed + 1.3) * 38
         const barX = beatRand(seed + 2.1) * width * 0.35 - width * 0.1
         const barW = width * (0.5 + beatRand(seed + 3.7) * 0.8)
         const barColor = NEON[Math.floor(beatRand(seed + 4.4) * 4)]
-        ctx.fillStyle = `rgba(${barColor}, ${(0.12 + beatRand(seed + 5.9) * 0.26).toFixed(3)})`
+        ctx.fillStyle = `rgba(${barColor}, ${(0.07 + beatRand(seed + 5.9) * 0.15).toFixed(3)})`
         ctx.fillRect(barX, barY, barW, barH)
       }
 
@@ -283,37 +287,28 @@ const ShatterCanvas = () => {
         ctx.rotate(shard.rot * st)
         ctx.translate(-shard.cx, -shard.cy)
         drawShardPath(shard.points)
-        ctx.fillStyle = `rgba(${shard.tint}, ${(0.12 * fade).toFixed(3)})`
+        ctx.fillStyle = `rgba(${shard.tint}, ${(0.35 * fade).toFixed(3)})`
         ctx.fill()
-        ctx.strokeStyle = `rgba(${shard.tint}, ${(0.92 * fade).toFixed(3)})`
-        ctx.lineWidth = 1.8
+        ctx.strokeStyle = `rgba(${shard.tint}, ${(0.68 * fade).toFixed(3)})`
+        ctx.lineWidth = 1.1
         ctx.stroke()
         ctx.restore()
       }
 
-      // triple shockwave rings
-      if (t < 0.7) {
-        const ringAlpha = Math.max(0, 1 - t / 0.7)
-        const rings = [
-          { color: '255, 45, 85', delay: 0, width: 4 },
-          { color: '57, 255, 136', delay: 0.08, width: 2.6 },
-          { color: '180, 92, 255', delay: 0.16, width: 3.2 },
-        ]
-        for (const ring of rings) {
-          const rt = t - ring.delay
-          if (rt <= 0) continue
-          ctx.beginPath()
-          ctx.arc(ix, iy, 30 + rt * 1650, 0, Math.PI * 2)
-          ctx.strokeStyle = `rgba(${ring.color}, ${(0.75 * ringAlpha).toFixed(3)})`
-          ctx.lineWidth = ring.width
-          ctx.stroke()
-        }
+      // one clean shockwave ring
+      if (t < 0.55) {
+        const ringAlpha = Math.max(0, 1 - t / 0.55)
+        ctx.beginPath()
+        ctx.arc(ix, iy, 26 + t * 720, 0, Math.PI * 2)
+        ctx.strokeStyle = `rgba(214, 234, 255, ${(0.4 * ringAlpha).toFixed(3)})`
+        ctx.lineWidth = 2.4
+        ctx.stroke()
       }
 
       // dark tear bars for extra corruption
-      if (beatRand(world * 2.3) > 0.45) {
-        ctx.fillStyle = `rgba(4, 0, 10, ${(0.3 + beatRand(world) * 0.26).toFixed(3)})`
-        ctx.fillRect(0, beatRand(world * 3.1) * height, width, 2 + beatRand(world * 5.7) * 16)
+      if (beatRand(world * 2.3) > 0.62) {
+        ctx.fillStyle = `rgba(4, 0, 10, ${(0.2 + beatRand(world) * 0.18).toFixed(3)})`
+        ctx.fillRect(0, beatRand(world * 3.1) * height, width, 2 + beatRand(world * 5.7) * 12)
       }
 
       // ------- wild pixel burst -------

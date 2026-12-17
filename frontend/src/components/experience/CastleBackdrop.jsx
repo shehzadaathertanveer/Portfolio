@@ -176,11 +176,11 @@ const CastleBackdrop = () => {
       {/* iron wall torches set inside the blind arches */}
       <g>
         {[
-          { cx: 190, flip: false },
-          { cx: 1250, flip: true },
+          { cx: 170, flip: false },
+          { cx: 1270, flip: true },
         ].map(({ cx, flip }) => (
           <g key={cx} transform={`translate(${cx - 190} 0)`}>
-            <g transform={`translate(190 470) scale(${flip ? -1 : 1} 1)`}>
+            <g transform={`translate(190 230) scale(${flip ? -1 : 1} 1)`}>
               <circle
                 className="castle-torch-glow"
                 cx="0"
