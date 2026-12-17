@@ -74,6 +74,13 @@ npm run seed   # optional: inserts 6 sample projects
 npm run dev    # http://localhost:5000
 ```
 
+Configure `backend/.env` (copy from `.env.example`):
+
+```env
+
+```
+
+All secrets live only in `backend/.env`, which is git-ignored. Never commit it.
 
 ### 2. Frontend
 
