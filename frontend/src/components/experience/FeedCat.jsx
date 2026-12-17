@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { feedService } from '../../services/feedService'
 import { getVisitorId } from '../../utils/visitor'
-import PixelLuna from './PixelLuna'
+import GingerCat from './GingerCat'
 
 const HEARTS = Array.from({ length: 6 }, (_, id) => ({
   id,
@@ -32,17 +32,18 @@ const FeedCat = ({ catName = 'Luna' }) => {
   const [active, setActive] = useState(false)
   const [dropped, setDropped] = useState(false)
   const [eating, setEating] = useState(false)
+  const [moving, setMoving] = useState(false)
   const [toast, setToast] = useState(null)
 
   const treatRef = useRef(null)
   const actorRef = useRef(null)
   const flipRef = useRef(null)
-  const svgRef = useRef(null)
   const lastPointer = useRef({ x: 0, y: 0 })
 
   const activeRef = useRef(false)
   const droppedRef = useRef(false)
   const eatingRef = useRef(false)
+  const movingRef = useRef(false)
   const fedRef = useRef(false)
   const dropPoint = useRef({ x: 0, y: 0 })
   const pointer = useRef({ x: 0, y: 0 })
@@ -152,7 +153,10 @@ const FeedCat = ({ catName = 'Luna' }) => {
 
     let rafId = 0
     let last = performance.now()
-    const speed = reduced ? 1400 : 560
+    // Fast, smooth chase: quick enough to feel like a cat pouncing on a treat
+    // without teleporting, and a touch quicker when motion is reduced.
+    const speed = reduced ? 1750 : 1080
+    let animating = false
 
     const frame = (now) => {
       const dt = Math.min((now - last) / 1000, 0.05)
@@ -164,20 +168,38 @@ const FeedCat = ({ catName = 'Luna' }) => {
         const dx = target.x - cat.x
         const dy = target.y - cat.y
         const dist = Math.hypot(dx, dy)
-        const moving = dist > 4
+
+        // Hysteresis stops the run cycle from flickering when she arrives.
+        const moving = dist > 10
+        const prevX = cat.x
         if (moving) {
           const step = Math.min(dist, speed * dt)
           cat.x += (dx / dist) * step
           cat.y += (dy / dist) * step
-          if (Math.abs(dx) > 8) dir = dx > 0 ? 1 : -1
+        } else {
+          cat.x = target.x
+          cat.y = target.y
         }
-        if (svgRef.current) svgRef.current.classList.toggle('is-running', moving)
+        // Face the direction she is actually travelling, with a small dead
+        // zone so she never flickers while padding straight up or down.
+        const travelX = cat.x - prevX
+        if (travelX > 0.75) dir = 1
+        else if (travelX < -0.75) dir = -1
+        if (animating !== moving) {
+          animating = moving
+          movingRef.current = moving
+          setMoving(moving)
+        }
         placeCat()
 
-        if (droppedRef.current && dist < 38) {
+        if (droppedRef.current && dist < 40) {
           eatingRef.current = true
+          if (animating) {
+            animating = false
+            movingRef.current = false
+            setMoving(false)
+          }
           setEating(true)
-          if (svgRef.current) svgRef.current.classList.remove('is-running')
           if (!fedRef.current) {
             fedRef.current = true
             const x = cat.x
@@ -257,11 +279,13 @@ const FeedCat = ({ catName = 'Luna' }) => {
 
           <div ref={actorRef} className="feed-cat-actor">
             <div ref={flipRef} className="feed-cat-flip">
-              <svg ref={svgRef} viewBox="0 0 64 50" className="feed-cat-svg" aria-hidden="true">
-                <g transform="translate(0 1)">
-                  <PixelLuna mood={eating ? 'yawning' : 'awake'} />
-                </g>
-              </svg>
+              <div className={`feed-cat-svg ${moving ? 'is-running' : ''}`} aria-hidden="true">
+                <GingerCat
+                  mood={eating ? 'yawning' : 'awake'}
+                  running={moving}
+                  className="feed-cat-canvas"
+                />
+              </div>
             </div>
             {eating && (
               <div className="feed-hearts" aria-hidden="true">

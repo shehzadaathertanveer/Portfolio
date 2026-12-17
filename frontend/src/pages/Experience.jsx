@@ -8,6 +8,8 @@ import WorldFlip from '../components/experience/WorldFlip'
 import Footer from '../components/layout/Footer'
 import Navbar from '../components/layout/Navbar'
 import IntroHero from '../components/sections/IntroHero'
+import AboutJourney from '../components/sections/AboutJourney'
+import SkillsToolkit from '../components/sections/SkillsToolkit'
 import CatGuide from '../components/sections/CatGuide'
 import ContactSection from '../components/sections/ContactSection'
 import ProjectsWall from '../components/sections/ProjectsWall'
@@ -16,7 +18,13 @@ import { PHASE, useIntroSequence } from '../hooks/useIntroSequence'
 import { usePointerTracker } from '../hooks/usePointerTracker'
 import { useVisitTracker } from '../hooks/useVisitTracker'
 
-const ROOM_PHASES = [PHASE.INTRO, PHASE.YAWN, PHASE.ANGRY, PHASE.ATTACK]
+const ROOM_PHASES = [
+  PHASE.INTRO,
+  PHASE.STRETCH,
+  PHASE.AWAKE,
+  PHASE.CLAWS,
+  PHASE.ATTACK,
+]
 
 const Experience = () => {
   const { phase, worldStep, wakeCat, replay } = useIntroSequence()
@@ -68,7 +76,9 @@ const Experience = () => {
           <Navbar />
           <main>
             <IntroHero />
+            <AboutJourney />
             <ProjectsWall />
+            <SkillsToolkit />
             <CatGuide />
             <ContactSection />
           </main>

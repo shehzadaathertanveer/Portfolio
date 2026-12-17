@@ -10,13 +10,14 @@ Repo: [github.com/shehzadaathertanveer/Portfolio](https://github.com/shehzadaath
   - **Live lighting** — the lantern, the window sashes and how far the curtains are drawn each feed into the room light. Lantern off dims the room, opening the window spills in cool moonlight, closing the curtains blocks it. Darkest state stays readable, never pitch black.
   - **Curtains** — hover makes a small local bend in the velvet; drag slides a panel between its rod end and the centre stop (clamped, never leaves the rod). Coverage is reported back to the lighting.
   - **Window** — click the sashes to swing the casement open or shut.
-  - **Lamp** — click the table/lantern to toggle it. The table itself stays perfectly still.
-- **Luna's meltdown** — click her on the sill: sleepy yawn + stretch → open eyes, angry glare → leap at the screen → wild RGB glitch chaos + canvas glass shatter → 4 faster and faster reality flips between the intro page and the projects page → screen-wide white **BOOM** → the real site arrives.
-- **Revealed portfolio** — intro hero (with Luna's portrait card), brick-wall projects gallery with lightbox, "Follow the cat" guide banner, contact section and footer.
+  - **Lamp** — click the table/lantern to toggle it, or grab the brass pull cord beside the lantern and pull it down: the cord stretches, toggles the lamp past its threshold and springs back. The table itself stays perfectly still.
+- **Luna's meltdown** — click her on the sill: she wakes from her sleeping loaf with a long stretch + yawn → opens her eyes → unsheathes her claws with a hiss → leaps at the screen → wild RGB glitch chaos + canvas glass shatter (2 s) → 8 faster and faster reality flips between the intro page and the projects page → screen-wide white **BOOM** → the real site arrives.
+- **Revealed portfolio** — intro hero (with Luna's portrait card), **About & Journey** (story, at-a-glance stats, timeline), brick-wall projects gallery with lightbox, **Toolkit & Services** (skill groups, services, four-step process), "Follow the cat" guide banner, contact section and footer.
 - **Feed Luna** — the floating **Feed Luna** button hands you a pixel treat that follows your cursor. Luna chases it wherever you move; click (or tap) to drop the treat, she runs over, eats it and the feed is counted. Escape cancels. The wandering pixel cat hides while the game runs.
 - **Admin studio** (`/studio-7f3a9c`) — JWT-protected dashboard with visitor insights, project CRUD, message inbox, and a **Luna** tab: rename the cat across the whole site and see feed stats (total treats, unique feeders, today, 7-day bar chart).
 - **Global pixel companion** — a small procedural, Bayer-dithered ginger cat wanders the bottom of the revealed site (canvas-painted, no image assets). Drag her around if you catch her.
-- **Performance & accessibility** — GPU-friendly transforms, capped canvas particle counts, DPR capped at 2, full `prefers-reduced-motion` path that skips straight to the revealed portfolio, keyboard-operable cat and focus-visible styles.
+- **One shared cat engine** (`frontend/src/utils/gingerCat.js`) — all cat poses (sleeping loaf, stretching/yawn, awake, angry with claws, leaping, walk) are painted once per frame into an offscreen buffer, dithered with Bayer resampling and cached as small canvases. Components blit a single cached frame with `drawImage`, so animation costs almost nothing after the first pass.
+- **Performance & accessibility** — GPU-friendly transforms, cached canvas frames, DPR capped at 2, particle caps, idle-stopped cursor glow, no backdrop-blur on animated layers, full `prefers-reduced-motion` path that skips straight to the revealed portfolio, keyboard-operable cat/cord/window and focus-visible styles.
 - **Fully responsive** — verified from 360 px phones to 1440 px desktops without horizontal overflow.
 
 ## 🗂 Project Structure
@@ -44,17 +45,17 @@ PORTFOLIO/
     │   ├── components/
     │   │   ├── admin/       # AdminLogin, AdminDashboard, ProjectManager, ProjectForm, MessageInbox, VisitStats, LunaPanel
     │   │   ├── common/      # Button, Loader
-    │   │   ├── experience/  # RoomScene, CastleBackdrop, CastleWindow, CastleBanner, Curtain, RoomTable, PixelLuna, ShatterCanvas, GlitchChaos, WorldFlip, BoomFlash, FeedCat, GlassCursor
+    │   │   ├── experience/  # RoomScene, CastleBackdrop, CastleWindow, CastleBanner, Curtain, RoomTable (with pull cord), GingerCat, ShatterCanvas, GlitchChaos, WorldFlip, BoomFlash, FeedCat, GlassCursor
     │   │   ├── layout/      # Navbar, Footer
     │   │   ├── projects/    # BrickWall, ProjectArtwork, ProjectFrame, ProjectLightbox
-    │   │   ├── sections/    # IntroHero, ProjectsWall, CatGuide, ContactSection
+    │   │   ├── sections/    # IntroHero, AboutJourney, ProjectsWall, SkillsToolkit, CatGuide, ContactSection
     │   │   └── MicroPixelGingerCat.jsx
     │   ├── context/         # CatContext (shared cat name + refresh)
     │   ├── hooks/           # useIntroSequence, useVisitTracker, usePointerTracker, useProjects, useContactForm
     │   ├── pages/           # Experience.jsx, NotFound.jsx, admin/AdminPage.jsx
     │   ├── routes/          # AppRoutes.jsx
     │   ├── services/        # auth, project, contact, visit, setting, feed
-    │   ├── utils/           # constants.js, random.js, visitor.js
+    │   ├── utils/           # constants.js, gingerCat.js (shared cat painter + frame cache), random.js, visitor.js
     │   └── index.css        # Tailwind v4 + all keyframe animations
     └── package.json
 ```
@@ -133,7 +134,9 @@ Responses follow `{ statusCode, success, message, data }`; errors return `{ succ
 
 ### Intro sequence (`frontend/src/hooks/useIntroSequence.js`)
 
-`INTRO → YAWN (1500 ms) → ANGRY (850 ms) → ATTACK (850 ms) → CHAOS (3000 ms) → WORLDS (8 flips: 480, 480, 350, 350, 250, 250, 170, 170 ms alternating intro/projects worlds) → BOOM (850 ms) → REVEAL`
+`INTRO → STRETCH (1600 ms) → AWAKE (900 ms) → CLAWS (950 ms) → ATTACK (800 ms) → CHAOS (2000 ms) → WORLDS (8 flips: 480, 480, 350, 350, 250, 250, 170, 170 ms alternating intro/projects worlds) → BOOM (850 ms) → REVEAL`
+
+- **Luna's poses:** `INTRO` = sleeping loaf on the sill (breathing, tail sway, ear twitch), `STRETCH` = stretches up with a yawn, `AWAKE` = eyes open, `CLAWS` = hackles raised, claws out, hiss bubble, `ATTACK` = leap at the screen. `ShatterCanvas` is retuned to fit inside the 2000 ms chaos window.
 
 - `sa_intro_done=1` is stored in `sessionStorage` on REVEAL so reloads in the same tab skip straight to the site.
 - **Replay intro** in the footer clears that flag and returns to the castle chamber.

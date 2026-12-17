@@ -1,12 +1,13 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { PHASE } from '../../hooks/useIntroSequence'
 import { PROFILE } from '../../utils/constants'
+import { preloadGingerCatMoods } from '../../utils/gingerCat'
 import { createRandom } from '../../utils/random'
 import CastleBackdrop from './CastleBackdrop'
 import CastleBanner from './CastleBanner'
 import Curtain from './Curtain'
 import WindowScene from './CastleWindow'
-import PixelLuna from './PixelLuna'
+import GingerCat from './GingerCat'
 import RoomTable from './RoomTable'
 
 const random = createRandom(41)
@@ -26,9 +27,15 @@ const DREAM_MOTES = Array.from({ length: 14 }, (_, id) => ({
 
 const CAT_MOOD = {
   [PHASE.INTRO]: 'sleeping',
-  [PHASE.YAWN]: 'yawning',
-  [PHASE.ANGRY]: 'angry',
-  [PHASE.ATTACK]: 'angry',
+  [PHASE.STRETCH]: 'stretching',
+  [PHASE.AWAKE]: 'awake',
+  [PHASE.CLAWS]: 'angry',
+  [PHASE.ATTACK]: 'leaping',
+}
+
+const CAT_BUBBLE = {
+  [PHASE.STRETCH]: 'aaaawn…',
+  [PHASE.CLAWS]: 'HSSSS!',
 }
 
 const clamp01 = (value) => Math.max(0, Math.min(1, value))
@@ -39,7 +46,6 @@ const clamp01 = (value) => Math.max(0, Math.min(1, value))
  * window, the sliding velvet curtains and the brass lantern.
  */
 const RoomScene = ({ phase, onWake, catName = 'Luna' }) => {
-  const catActorRef = useRef(null)
   const [stirring, setStirring] = useState(false)
   const [windowOpen, setWindowOpen] = useState(false)
   const [lampOn, setLampOn] = useState(true)
@@ -48,6 +54,9 @@ const RoomScene = ({ phase, onWake, catName = 'Luna' }) => {
   const awake = phase !== PHASE.INTRO
   const jumping = phase === PHASE.ATTACK
   const mood = CAT_MOOD[phase] ?? 'sleeping'
+
+  // Warm the cached wake-up poses while she sleeps so phase transitions stay smooth.
+  useEffect(() => preloadGingerCatMoods(['stretching', 'awake', 'angry', 'leaping']), [])
 
   const handleCoverage = useCallback((side, value) => {
     setCover((prev) => (prev[side] === value ? prev : { ...prev, [side]: value }))
@@ -67,19 +76,6 @@ const RoomScene = ({ phase, onWake, catName = 'Luna' }) => {
     }
   }, [cover, lampOn, windowOpen])
 
-  const handleLook = (event) => {
-    const actor = catActorRef.current
-    if (!actor || !awake) return
-    const rect = actor.getBoundingClientRect()
-    if (rect.width === 0 || rect.height === 0) return
-    const cx = rect.left + rect.width * 0.45
-    const cy = rect.top + rect.height * 0.36
-    const dx = Math.max(-1, Math.min(1, (event.clientX - cx) / (window.innerWidth * 0.32)))
-    const dy = Math.max(-1, Math.min(1, (event.clientY - cy) / (window.innerHeight * 0.32)))
-    actor.style.setProperty('--look-x', `${(dx * 2.6).toFixed(2)}px`)
-    actor.style.setProperty('--look-y', `${(dy * 1.9).toFixed(2)}px`)
-  }
-
   const wake = () => {
     if (phase === PHASE.INTRO) onWake()
   }
@@ -91,8 +87,7 @@ const RoomScene = ({ phase, onWake, catName = 'Luna' }) => {
     }
   }
 
-  const bubble =
-    phase === PHASE.YAWN ? 'aaaawn…' : phase === PHASE.ANGRY ? 'HSSSS!' : null
+  const bubble = CAT_BUBBLE[phase] ?? null
 
   return (
     <div
@@ -104,7 +99,6 @@ const RoomScene = ({ phase, onWake, catName = 'Luna' }) => {
         '--window-glow': light.window,
         '--darkness': light.darkness,
       }}
-      onPointerMove={handleLook}
     >
       <CastleBackdrop />
 
@@ -184,47 +178,50 @@ const RoomScene = ({ phase, onWake, catName = 'Luna' }) => {
               <Curtain side="left" onCoverage={handleCoverage} />
               <Curtain side="right" onCoverage={handleCoverage} />
 
-              {/* Luna — crisp pixel sprite seated on the stone sill, tail hanging off it */}
+              {/* Luna — the same micro-pixel ginger cat that walks the site, seated on the sill */}
               <svg className="scene-svg scene-cat" viewBox="0 0 600 780" aria-hidden="true">
                 <defs>
                   <filter id="luna-shadow" x="-30%" y="-80%" width="160%" height="260%">
                     <feGaussianBlur stdDeviation="5" />
                   </filter>
                 </defs>
-                <ellipse cx="300" cy="664" rx="108" ry="5.5" fill="#000" opacity="0.5" filter="url(#luna-shadow)" />
-                <g transform="translate(176 510) scale(4.4)">
-                  <g
-                    ref={catActorRef}
-                    className={`cat-actor cat-mood-${mood} ${awake ? 'cat-awake' : ''} ${
-                      stirring && !awake ? 'cat-hover' : ''
-                    } ${phase === PHASE.YAWN ? 'cat-yawn' : ''} ${
-                      phase === PHASE.ANGRY ? 'cat-angry' : ''
-                    } ${jumping ? 'cat-leap' : ''}`}
-                    role="button"
-                    tabIndex={awake ? -1 : 0}
-                    aria-label={`Wake ${catName} the cat`}
-                    onPointerEnter={() => {
-                      if (!awake) setStirring(true)
-                    }}
-                    onPointerLeave={() => setStirring(false)}
-                    onFocus={() => {
-                      if (!awake) setStirring(true)
-                    }}
-                    onBlur={() => setStirring(false)}
-                    onClick={wake}
-                    onKeyDown={handleCatKeyDown}
-                  >
-                    <rect x="0" y="0" width="64" height="48" fill="transparent" />
-                    <g className="cat-stir">
-                      <PixelLuna mood={mood} />
-                    </g>
-                  </g>
-                </g>
+                <ellipse cx="300" cy="716" rx="92" ry="5" fill="#000" opacity="0.5" filter="url(#luna-shadow)" />
               </svg>
+
+              <div
+                className={`cat-actor scene-cat-actor cat-mood-${mood} ${awake ? 'cat-awake' : ''} ${
+                  stirring && !awake ? 'cat-hover' : ''
+                } ${phase === PHASE.STRETCH ? 'cat-yawn' : ''} ${
+                  phase === PHASE.CLAWS ? 'cat-angry' : ''
+                } ${jumping ? 'cat-leap' : ''}`}
+                role="button"
+                tabIndex={awake ? -1 : 0}
+                aria-label={`Wake ${catName} the cat`}
+                onPointerEnter={() => {
+                  if (!awake) setStirring(true)
+                }}
+                onPointerLeave={() => setStirring(false)}
+                onFocus={() => {
+                  if (!awake) setStirring(true)
+                }}
+                onBlur={() => setStirring(false)}
+                onClick={wake}
+                onKeyDown={handleCatKeyDown}
+              >
+                <div className="cat-stir h-full w-full">
+                  <div className="cat-breathe h-full w-full">
+                    <GingerCat
+                      mood={mood}
+                      lookAtPointer={awake}
+                      className="ginger-cat-fill"
+                    />
+                  </div>
+                </div>
+              </div>
 
               {phase === PHASE.INTRO && (
                 <div
-                  className="pointer-events-none absolute left-[52%] top-[56%] font-serif italic text-gold-light/85"
+                  className="pointer-events-none absolute left-[60%] top-[60%] font-serif italic text-gold-light/85"
                   aria-hidden="true"
                 >
                   <span className="cat-zzz absolute text-sm" style={{ '--zzz-delay': '0s' }}>
@@ -240,7 +237,7 @@ const RoomScene = ({ phase, onWake, catName = 'Luna' }) => {
               )}
 
               {bubble && (
-                <span className="speech-bubble speech-pop pointer-events-none absolute left-[59%] top-[53%]">
+                <span className="speech-bubble speech-pop pointer-events-none absolute left-[62%] top-[62%]">
                   {bubble}
                 </span>
               )}

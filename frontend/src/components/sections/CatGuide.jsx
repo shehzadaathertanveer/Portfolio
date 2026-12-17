@@ -1,6 +1,6 @@
 import { useCat } from '../../context/CatContext'
 import Button from '../common/Button'
-import { PixelLunaBadge } from '../experience/PixelLuna'
+import GingerCat from '../experience/GingerCat'
 
 const CatGuide = () => {
   const { catName } = useCat()
@@ -23,7 +23,7 @@ const CatGuide = () => {
         <div className="flex flex-col items-center gap-5 text-center sm:flex-row sm:gap-7 sm:text-left">
           <div className="relative flex h-24 w-32 shrink-0 items-end justify-center overflow-hidden rounded-2xl border border-gold/20 bg-ink/75 p-2 shadow-[inset_0_2px_14px_rgba(0,0,0,0.6)] sm:h-28 sm:w-36">
             <span className="pointer-events-none absolute inset-x-3 top-2 h-px bg-gold/15" aria-hidden="true" />
-            <PixelLunaBadge awake className="badge-luna h-full w-auto" />
+            <GingerCat mood="awake" className="badge-luna h-full w-auto max-w-full" />
           </div>
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-gold">

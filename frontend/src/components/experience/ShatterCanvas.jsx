@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import GlitchChaos from './GlitchChaos'
 
-const CRACK_MS = 160
-const EXPLODE_MS = 2850
+// Fits inside the 2000ms CHAOS phase: a quick spider-web crack, then ~1.85s of
+// shattering glass, lasers and glitch bursts before the closing white bloom.
+const CRACK_MS = 150
+const EXPLODE_MS = 1850
 const TOTAL = CRACK_MS + EXPLODE_MS
 const GRAVITY = 420
 const MAX_PARTICLES = 170
@@ -116,9 +118,9 @@ const buildLasers = (width, height, ix, iy) => {
     drift: (Math.random() - 0.5) * 2.4,
     burst: true,
   }))
-  const sweeping = Array.from({ length: 11 }, (_, i) => ({
-    start: 70 + i * 196 + Math.random() * 80,
-    duration: 340 + Math.random() * 340,
+  const sweeping = Array.from({ length: 10 }, (_, i) => ({
+    start: 50 + i * 158 + Math.random() * 60,
+    duration: 300 + Math.random() * 320,
     cx: width * (0.06 + Math.random() * 0.88),
     cy: height * (0.1 + Math.random() * 0.8),
     angle: Math.random() * Math.PI,
@@ -305,8 +307,8 @@ const ShatterCanvas = ({ getImpact }) => {
         }
 
         // triple shockwave rings
-        if (t < 0.75) {
-          const ringAlpha = Math.max(0, 1 - t / 0.75)
+        if (t < 0.62) {
+          const ringAlpha = Math.max(0, 1 - t / 0.62)
           const rings = [
             { color: '255, 45, 85', delay: 0, width: 4 },
             { color: '57, 255, 136', delay: 0.08, width: 2.6 },
@@ -324,8 +326,8 @@ const ShatterCanvas = ({ getImpact }) => {
         }
 
         // opening flash right where the glass bursts
-        if (t < 0.28) {
-          const fa = 1 - t / 0.28
+        if (t < 0.24) {
+          const fa = 1 - t / 0.24
           ctx.fillStyle = `rgba(255, 240, 250, ${(0.72 * fa * fa).toFixed(3)})`
           ctx.fillRect(0, 0, width, height)
         }

@@ -143,7 +143,7 @@ const ContactSection = () => {
           <form
             onSubmit={handleSubmit}
             noValidate={false}
-            className="self-start rounded-2xl border border-white/[0.08] bg-ink-card/80 p-6 shadow-[0_40px_90px_-40px_rgba(0,0,0,0.95)] backdrop-blur-sm sm:p-8"
+            className="self-start rounded-2xl border border-white/[0.08] bg-ink-card/90 p-6 shadow-[0_40px_90px_-40px_rgba(0,0,0,0.95)] sm:p-8"
           >
             <div className="mb-6 flex items-baseline justify-between gap-4 border-b border-white/[0.06] pb-5">
               <h3 className="font-serif text-2xl text-parchment">Send a note</h3>

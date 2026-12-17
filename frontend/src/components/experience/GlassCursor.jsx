@@ -26,17 +26,19 @@ const GlassCursor = () => {
     let width = window.innerWidth
     let height = window.innerHeight
     let rafId = 0
+    let running = false
     let lastTime = performance.now()
 
     const resize = () => {
       width = window.innerWidth
       height = window.innerHeight
-      const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
       canvas.width = Math.floor(width * dpr)
       canvas.height = Math.floor(height * dpr)
       canvas.style.width = `${width}px`
       canvas.style.height = `${height}px`
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      if (hasMoved) ensureLoop()
     }
 
     const spawnParticle = (x, y, energy = 1) => {
@@ -59,6 +61,7 @@ const GlassCursor = () => {
       pointer.x = event.clientX
       pointer.y = event.clientY
       hasMoved = true
+      ensureLoop()
 
       if (!lastSpawn) {
         lastSpawn = { x: pointer.x, y: pointer.y }
@@ -85,14 +88,25 @@ const GlassCursor = () => {
       lastSpawn = { x: pointer.x, y: pointer.y }
     }
 
+    // Only burn frames while the glow is catching up or motes are alive; once
+    // everything settles the final frame stays on the canvas and the RAF stops.
     const render = (now) => {
       const dt = Math.min((now - lastTime) / 1000, 0.05)
       lastTime = now
       ctx.clearRect(0, 0, width, height)
 
+      let active = false
       if (hasMoved) {
-        glow.x += (pointer.x - glow.x) * 0.12
-        glow.y += (pointer.y - glow.y) * 0.12
+        const ease = 1 - Math.pow(0.88, dt * 60)
+        glow.x += (pointer.x - glow.x) * ease
+        glow.y += (pointer.y - glow.y) * ease
+        const remaining = Math.hypot(pointer.x - glow.x, pointer.y - glow.y)
+        if (remaining > 0.35) {
+          active = true
+        } else {
+          glow.x = pointer.x
+          glow.y = pointer.y
+        }
 
         ctx.globalCompositeOperation = 'lighter'
         const radius = 130
@@ -112,6 +126,7 @@ const GlassCursor = () => {
           particles.splice(i, 1)
           continue
         }
+        active = true
         p.x += p.vx * dt
         p.y += p.vy * dt
         p.vx *= 0.95
@@ -123,15 +138,27 @@ const GlassCursor = () => {
         ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size)
       }
 
+      if (active) {
+        rafId = requestAnimationFrame(render)
+      } else {
+        running = false
+        rafId = 0
+      }
+    }
+
+    function ensureLoop() {
+      if (running) return
+      running = true
+      lastTime = performance.now()
       rafId = requestAnimationFrame(render)
     }
 
     resize()
     window.addEventListener('resize', resize)
     window.addEventListener('pointermove', onPointerMove, { passive: true })
-    rafId = requestAnimationFrame(render)
 
     return () => {
+      running = false
       cancelAnimationFrame(rafId)
       window.removeEventListener('resize', resize)
       window.removeEventListener('pointermove', onPointerMove)

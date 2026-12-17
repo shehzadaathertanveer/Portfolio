@@ -1,7 +1,7 @@
 import { useCat } from '../../context/CatContext'
 import { PROFILE } from '../../utils/constants'
 import Button from '../common/Button'
-import { PixelLunaBadge } from '../experience/PixelLuna'
+import GingerCat from '../experience/GingerCat'
 
 /**
  * The editorial introduction to the portfolio. It no longer sits on the room
@@ -75,13 +75,16 @@ const IntroHero = () => {
 
         <div className="reveal-up relative mx-auto w-full max-w-sm" style={{ animationDelay: '0.12s' }}>
           <div className="absolute -inset-4 rounded-[2rem] border border-gold/10" aria-hidden="true" />
-          <div className="relative overflow-hidden rounded-[1.6rem] border border-gold/25 bg-ink-card/80 shadow-[0_40px_100px_-40px_rgba(0,0,0,0.9)] backdrop-blur-sm">
+          <div className="relative overflow-hidden rounded-[1.6rem] border border-gold/25 bg-ink-card/90 shadow-[0_40px_100px_-40px_rgba(0,0,0,0.9)]">
             <div className="relative flex h-64 items-end justify-center overflow-hidden bg-[radial-gradient(ellipse_70%_80%_at_50%_20%,rgba(110,138,190,0.22),transparent_70%)] px-6 pb-6">
               <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-gold/40 to-transparent" />
               <span className="pointer-events-none absolute left-5 top-5 text-[9px] font-semibold uppercase tracking-[0.28em] text-mist/55">
                 The Night Keep
               </span>
-              <PixelLunaBadge awake className="badge-luna h-auto w-full max-w-[220px] drop-shadow-[0_16px_24px_rgba(0,0,0,0.55)]" />
+              <GingerCat
+                mood="awake"
+                className="badge-luna w-full max-w-[236px]"
+              />
             </div>
             <div className="border-t border-white/[0.07] px-6 py-5">
               <p className="font-serif text-2xl leading-tight text-parchment">

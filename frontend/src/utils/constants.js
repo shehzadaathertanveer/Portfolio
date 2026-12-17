@@ -23,7 +23,8 @@ export const VISITOR_KEY = 'sa_visitor_id'
 export const ADMIN_PATH = '/studio-7f3a9c'
 
 export const NAV_LINKS = [
-  { label: 'Intro', href: '#intro' },
+  { label: 'About', href: '#about' },
   { label: 'Projects', href: '#projects' },
+  { label: 'Skills', href: '#skills' },
   { label: 'Contact', href: '#contact' },
 ]

@@ -54,7 +54,7 @@ const ProjectsWall = () => {
         )}
 
         {!loading && error && (
-          <div className="mx-auto mt-14 max-w-xl rounded-2xl border border-red-400/25 bg-ink/70 p-6 text-center backdrop-blur-sm">
+          <div className="mx-auto mt-14 max-w-xl rounded-2xl border border-red-400/25 bg-ink/85 p-6 text-center">
             <p className="font-medium text-red-300">Could not load the projects wall</p>
             <p className="mt-1 text-sm text-mist">{error}</p>
             <Button variant="outline" className="mt-4" onClick={refetch}>
@@ -64,7 +64,7 @@ const ProjectsWall = () => {
         )}
 
         {!loading && !error && projects.length === 0 && (
-          <div className="mx-auto mt-14 max-w-xl rounded-2xl border border-dashed border-gold/25 bg-ink/55 p-10 text-center backdrop-blur-sm">
+          <div className="mx-auto mt-14 max-w-xl rounded-2xl border border-dashed border-gold/25 bg-ink/75 p-10 text-center">
             <p className="font-serif text-2xl text-parchment">The wall is quiet for now.</p>
             <p className="mt-2 text-sm text-mist">
               New pieces are being framed — check back shortly.

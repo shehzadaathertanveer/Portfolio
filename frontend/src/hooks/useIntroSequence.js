@@ -3,8 +3,9 @@ import { INTRO_KEY } from '../utils/constants'
 
 export const PHASE = {
   INTRO: 'intro',
-  YAWN: 'yawn',
-  ANGRY: 'angry',
+  STRETCH: 'stretch',
+  AWAKE: 'awake',
+  CLAWS: 'claws',
   ATTACK: 'attack',
   CHAOS: 'chaos',
   WORLDS: 'worlds',
@@ -18,18 +19,22 @@ export const WORLD_STEPS = [480, 480, 350, 350, 250, 250, 170, 170]
 export const WORLD_CYCLES = WORLD_STEPS.length / 2
 
 const NEXT_PHASE = {
-  [PHASE.YAWN]: PHASE.ANGRY,
-  [PHASE.ANGRY]: PHASE.ATTACK,
+  [PHASE.STRETCH]: PHASE.AWAKE,
+  [PHASE.AWAKE]: PHASE.CLAWS,
+  [PHASE.CLAWS]: PHASE.ATTACK,
   [PHASE.ATTACK]: PHASE.CHAOS,
   [PHASE.CHAOS]: PHASE.WORLDS,
   [PHASE.BOOM]: PHASE.REVEAL,
 }
 
+// Wake-up story: stretch + yawn -> eyes open -> claws out -> leap at the
+// screen -> shatter + chaos (2s) -> multiverse flips -> white BOOM -> site.
 export const PHASE_DURATIONS = {
-  [PHASE.YAWN]: 1500,
-  [PHASE.ANGRY]: 850,
-  [PHASE.ATTACK]: 850,
-  [PHASE.CHAOS]: 3000,
+  [PHASE.STRETCH]: 1600,
+  [PHASE.AWAKE]: 900,
+  [PHASE.CLAWS]: 950,
+  [PHASE.ATTACK]: 800,
+  [PHASE.CHAOS]: 2000,
   [PHASE.BOOM]: 850,
 }
 
@@ -48,7 +53,7 @@ export const useIntroSequence = () => {
   const [worldStep, setWorldStep] = useState(0)
 
   const wakeCat = useCallback(() => {
-    setPhase((current) => (current === PHASE.INTRO ? PHASE.YAWN : current))
+    setPhase((current) => (current === PHASE.INTRO ? PHASE.STRETCH : current))
   }, [])
 
   const replay = useCallback(() => {
