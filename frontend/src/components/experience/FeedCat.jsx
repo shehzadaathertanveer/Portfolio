@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { feedService } from '../../services/feedService'
+import { preloadGingerCatMoods } from '../../utils/gingerCat'
 import { getVisitorId } from '../../utils/visitor'
 import GingerCat from './GingerCat'
 
-const HEARTS = Array.from({ length: 6 }, (_, id) => ({
+const HEARTS = Array.from({ length: 8 }, (_, id) => ({
   id,
-  dx: (id - 2.5) * 17,
-  delay: id * 0.07,
+  dx: (id - 3.5) * 16,
+  delay: id * 0.075,
 }))
 
 const TreatIcon = ({ className = '' }) => (
@@ -83,6 +84,9 @@ const FeedCat = ({ catName = 'Luna' }) => {
   }, [clearTimers])
 
   useEffect(() => () => clearTimers(), [clearTimers])
+
+  // Warm the happy munching pose so the first treat never stutters.
+  useEffect(() => preloadGingerCatMoods(['eating']), [])
 
   useEffect(() => {
     if (!active) return undefined
@@ -210,7 +214,7 @@ const FeedCat = ({ catName = 'Luna' }) => {
             }
             setToast(`${catName} loved it! Treat delivered.`)
             feedService.track({ visitorId: getVisitorId() }).catch(() => {})
-            timers.current.push(setTimeout(reset, 1750))
+            timers.current.push(setTimeout(reset, 2050))
           }
         }
       }
@@ -279,9 +283,12 @@ const FeedCat = ({ catName = 'Luna' }) => {
 
           <div ref={actorRef} className="feed-cat-actor">
             <div ref={flipRef} className="feed-cat-flip">
-              <div className={`feed-cat-svg ${moving ? 'is-running' : ''}`} aria-hidden="true">
+              <div
+                className={`feed-cat-svg ${moving ? 'is-running' : ''} ${eating ? 'is-eating' : ''}`}
+                aria-hidden="true"
+              >
                 <GingerCat
-                  mood={eating ? 'yawning' : 'awake'}
+                  mood={eating ? 'eating' : 'awake'}
                   running={moving}
                   className="feed-cat-canvas"
                 />

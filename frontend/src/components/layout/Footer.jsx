@@ -12,7 +12,7 @@ const Footer = ({ onReplay }) => (
   <footer className="border-t border-white/[0.06] bg-ink">
     <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-5 px-5 py-9 sm:px-8 md:flex-row">
       <p className="text-center font-serif text-lg text-parchment/80 sm:text-left">
-        © {YEAR} {PROFILE.name}. <span className="text-mist">Built with the MERN stack &amp; one curious cat.</span>
+        © {YEAR} {PROFILE.name}. <span className="text-mist">Built with React, Node.js, Express &amp; MongoDB.</span>
       </p>
 
       <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-3 text-[11px] font-semibold uppercase tracking-[0.22em]">

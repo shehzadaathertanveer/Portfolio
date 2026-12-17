@@ -27,19 +27,19 @@ const CatGuide = () => {
           </div>
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-gold">
-              {catName} is on the move
+              Let&apos;s work together
             </p>
             <p className="mt-1.5 font-serif text-2xl leading-tight text-parchment sm:text-3xl">
-              Follow her to my <span className="italic text-gold-light">contact den</span>.
+              Have a role or project in mind? <span className="italic text-gold-light">Let&apos;s talk.</span>
             </p>
             <p className="mt-1.5 text-sm text-mist">
-              A message, a project idea, or just a hello — she will make sure it reaches me.
+              Send a message and {catName} will make sure it reaches me.
             </p>
           </div>
         </div>
 
         <Button as="a" href="#contact" className="group shrink-0">
-          Follow {catName}
+          Contact me
           <span className="inline-block transition-transform duration-300 group-hover:translate-y-0.5" aria-hidden="true">
             ↓
           </span>

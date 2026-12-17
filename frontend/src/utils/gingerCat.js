@@ -25,6 +25,7 @@ export const CAT_ANIM = Object.freeze({
   angry: { frames: 12, duration: 0.9, loop: false },
   leaping: { frames: 6, duration: 0.36, loop: true },
   walk: { frames: 12, duration: 0.9, loop: true },
+  eating: { frames: 12, duration: 0.95, loop: true },
 })
 
 const MOOD_ALIAS = {
@@ -32,6 +33,8 @@ const MOOD_ALIAS = {
   claws: 'angry',
   walking: 'walk',
   idling: 'awake',
+  happy: 'eating',
+  googly: 'eating',
 }
 
 export function resolveMood(mood = 'awake', walking = false) {
@@ -256,11 +259,18 @@ export function createGingerCatPainter(gridSize = CAT_GRID) {
   // ----------------------------------------------------------------
   // Standing / walking / angry cat (side view, facing right)
   // ----------------------------------------------------------------
-  const drawStanding = (ctx, { walking, walkPhase, time, mood, lookX, lookY, blink, claws = 0 }) => {
+  const drawStanding = (
+    ctx,
+    { walking, walkPhase, time, mood, lookX, lookY, blink, claws = 0, googly = false },
+  ) => {
     const angry = mood === 'angry'
     const isWalking = walking && !angry
-    const bob = isWalking ? Math.abs(Math.sin(walkPhase)) * 2.2 : Math.sin(time * 1.6) * 0.7
-    const tailWag = Math.sin(time * (isWalking ? 5.2 : angry ? 6.4 : 2.2)) * (angry ? 5.5 : 9)
+    const bob = isWalking
+      ? Math.abs(Math.sin(walkPhase)) * 2.2
+      : googly
+        ? Math.abs(Math.sin(time * 7.4)) * 1.6
+        : Math.sin(time * 1.6) * 0.7
+    const tailWag = Math.sin(time * (isWalking ? 5.2 : angry ? 6.4 : googly ? 5.6 : 2.2)) * (angry ? 5.5 : 9)
 
     // Tail (puffed & raised when angry)
     ctx.save()
@@ -461,6 +471,33 @@ export function createGingerCatPainter(gridSize = CAT_GRID) {
 
     // Eyes
     const drawEye = (ex, ey, side) => {
+      if (googly) {
+        // Big googly eyes: huge white sclera with wobbling round pupils.
+        const phase = side === 'left' ? 0 : 1.7
+        const wobbleX = Math.sin(time * 7.2 + phase) * 2.2
+        const wobbleY = Math.cos(time * 5.8 + phase * 0.7) * 1.4
+        ctx.fillStyle = '#ffffff'
+        ctx.beginPath()
+        ctx.ellipse(ex, ey, 6.6, 6.2, 0, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.strokeStyle = '#4a1a06'
+        ctx.lineWidth = 1.3
+        ctx.stroke()
+
+        ctx.fillStyle = '#141010'
+        ctx.beginPath()
+        ctx.arc(ex + wobbleX, ey + wobbleY, 3.35, 0, Math.PI * 2)
+        ctx.fill()
+
+        ctx.fillStyle = '#ffffff'
+        ctx.beginPath()
+        ctx.arc(ex + wobbleX - 1.15, ey + wobbleY - 1.25, 1.1, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.beginPath()
+        ctx.arc(ex + wobbleX + 0.95, ey + wobbleY + 1.0, 0.55, 0, Math.PI * 2)
+        ctx.fill()
+        return
+      }
       if (blink) {
         ctx.strokeStyle = '#5c2208'
         ctx.lineWidth = 1.9
@@ -538,6 +575,30 @@ export function createGingerCatPainter(gridSize = CAT_GRID) {
       ctx.moveTo(noseX + 1.2, noseY + 4.6)
       ctx.lineTo(noseX + 3.6, noseY + 4.6)
       ctx.lineTo(noseX + 2.4, noseY + 7.4)
+      ctx.closePath()
+      ctx.fill()
+    } else if (googly) {
+      // Happy open mouth, chewing as she munches the treat.
+      const chew = 0.55 + 0.45 * Math.abs(Math.sin(time * 8.4))
+      ctx.fillStyle = '#4a1520'
+      ctx.beginPath()
+      ctx.ellipse(noseX + 0.4, noseY + 6.4, 4.4, 3.3 * chew, 0, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = '#ff8b9a'
+      ctx.beginPath()
+      ctx.ellipse(noseX + 0.4, noseY + 7.6 + chew, 2.7, 1.55 * chew, 0, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = tooth
+      ctx.beginPath()
+      ctx.moveTo(noseX - 2.6, noseY + 3.4)
+      ctx.lineTo(noseX - 0.8, noseY + 3.4)
+      ctx.lineTo(noseX - 1.7, noseY + 5.4)
+      ctx.closePath()
+      ctx.fill()
+      ctx.beginPath()
+      ctx.moveTo(noseX + 1.2, noseY + 3.4)
+      ctx.lineTo(noseX + 3.0, noseY + 3.4)
+      ctx.lineTo(noseX + 2.1, noseY + 5.4)
       ctx.closePath()
       ctx.fill()
     } else {
@@ -1038,6 +1099,7 @@ export function createGingerCatPainter(gridSize = CAT_GRID) {
         lookY,
         blink,
         claws,
+        googly: mood === 'eating',
       })
     }
 
@@ -1167,7 +1229,7 @@ export function getGingerCatFrame({ gridSize = CAT_GRID, mood = 'awake', frame =
  * Warm the shared frame cache in tiny idle slices so the first wake-up or
  * mood change never pays the paint + dither cost on a visible frame.
  */
-export function preloadGingerCatMoods(moods = ['sleeping', 'stretching', 'awake', 'angry', 'leaping', 'walk']) {
+export function preloadGingerCatMoods(moods = ['sleeping', 'stretching', 'awake', 'angry', 'leaping', 'walk', 'eating']) {
   if (typeof window === 'undefined') return () => {}
   const queue = []
   for (const mood of moods) {

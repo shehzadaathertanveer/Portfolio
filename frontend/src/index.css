@@ -27,6 +27,11 @@
     -webkit-font-smoothing: antialiased;
   }
 
+  /* Keep anchor targets clear of the sticky header. */
+  section[id] {
+    scroll-margin-top: 5.25rem;
+  }
+
   ::selection {
     background: rgba(200, 169, 106, 0.35);
     color: #fff;
@@ -509,12 +514,18 @@
 }
 .lamp-cord-hit {
   stroke: transparent;
-  stroke-width: 30;
+  stroke-width: 32;
   stroke-linecap: round;
   pointer-events: stroke;
   cursor: grab;
 }
-.lamp-cord.is-pulling .lamp-cord-hit {
+.lamp-cord-hit-dot {
+  fill: transparent;
+  pointer-events: all;
+  cursor: grab;
+}
+.lamp-cord.is-pulling .lamp-cord-hit,
+.lamp-cord.is-pulling .lamp-cord-hit-dot {
   cursor: grabbing;
 }
 .lamp-cord-glow {
@@ -1820,18 +1831,37 @@
   position: absolute;
   left: 0;
   top: 0;
-  font-size: 18px;
+  font-size: 19px;
   line-height: 1;
   color: #ff8da1;
   text-shadow: 0 0 10px rgba(255, 120, 150, 0.8);
   opacity: 0;
-  animation: feed-heart 0.95s ease-out both;
+  animation: feed-heart 1.25s ease-out both;
   animation-delay: var(--heart-delay, 0s);
+}
+.feed-heart:nth-child(3n + 1) {
+  color: #ff9fb0;
+  font-size: 22px;
+}
+.feed-heart:nth-child(3n + 2) {
+  color: #f4728c;
+}
+.feed-heart:nth-child(3n) {
+  color: #ffc2b0;
+  font-size: 16px;
 }
 @keyframes feed-heart {
   0% { opacity: 0; transform: translate(0, 0) scale(0.4); }
-  22% { opacity: 1; transform: translate(calc(var(--heart-dx, 0px) * 0.4), -18px) scale(1); }
-  100% { opacity: 0; transform: translate(var(--heart-dx, 0px), -70px) scale(1.15) rotate(12deg); }
+  18% { opacity: 1; transform: translate(calc(var(--heart-dx, 0px) * 0.35), -16px) scale(1.05); }
+  70% { opacity: 0.95; transform: translate(calc(var(--heart-dx, 0px) * 0.8), -52px) scale(1.1) rotate(6deg); }
+  100% { opacity: 0; transform: translate(var(--heart-dx, 0px), -80px) scale(1.2) rotate(14deg); }
+}
+.feed-cat-svg.is-eating {
+  animation: feed-cat-eat 0.42s ease-in-out infinite alternate;
+}
+@keyframes feed-cat-eat {
+  from { transform: translateY(0) scale(1); }
+  to { transform: translateY(-2px) scale(1.03); }
 }
 .feed-toast {
   position: absolute;

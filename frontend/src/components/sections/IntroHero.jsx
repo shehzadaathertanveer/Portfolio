@@ -47,21 +47,21 @@ const IntroHero = () => {
             {PROFILE.tagline}
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-3">
-            <Button as="a" href="#projects">
-              View the work
-              <span className="ml-2 inline-block transition-transform duration-300 group-hover:translate-x-0.5" aria-hidden="true">
+            <Button as="a" href="#projects" className="group">
+              View projects
+              <span className="ml-1 inline-block transition-transform duration-300 group-hover:translate-x-0.5" aria-hidden="true">
                 →
               </span>
             </Button>
             <Button as="a" href="#contact" variant="outline">
-              Say hello
+              Contact me
             </Button>
           </div>
           <dl className="mt-10 grid max-w-lg grid-cols-3 gap-4 border-t border-white/[0.07] pt-6">
             {[
               { label: 'Based in', value: PROFILE.location },
-              { label: 'Stack', value: 'MERN' },
-              { label: 'Studio cat', value: catName },
+              { label: 'Focus', value: 'MERN stack' },
+              { label: 'Availability', value: 'Open to work' },
             ].map((item) => (
               <div key={item.label}>
                 <dt className="text-[9px] font-semibold uppercase tracking-[0.24em] text-mist/55">
@@ -79,7 +79,7 @@ const IntroHero = () => {
             <div className="relative flex h-64 items-end justify-center overflow-hidden bg-[radial-gradient(ellipse_70%_80%_at_50%_20%,rgba(110,138,190,0.22),transparent_70%)] px-6 pb-6">
               <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-gold/40 to-transparent" />
               <span className="pointer-events-none absolute left-5 top-5 text-[9px] font-semibold uppercase tracking-[0.28em] text-mist/55">
-                The Night Keep
+                Studio companion
               </span>
               <GingerCat
                 mood="awake"
@@ -91,8 +91,8 @@ const IntroHero = () => {
                 {catName}, <span className="italic text-gold-light">studio cat</span>
               </p>
               <p className="mt-1.5 text-sm leading-relaxed text-mist">
-                She sleeps on the castle sill, judges your cursor, and leads visitors to the
-                contact den. Feed her a treat if she lets you.
+                She keeps watch over the castle and the inbox. Feed her a treat while you browse
+                the work.
               </p>
             </div>
           </div>

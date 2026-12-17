@@ -37,6 +37,9 @@ const icons = {
   ),
 }
 
+// Hide the demo phone number until a real one is set in constants.js.
+const hasRealPhone = !/0{5,}/.test(PROFILE.phone.replace(/\D/g, ''))
+
 const contactLinks = [
   {
     label: 'Email',
@@ -44,12 +47,16 @@ const contactLinks = [
     href: `mailto:${PROFILE.email}`,
     icon: icons.mail,
   },
-  {
-    label: 'Phone',
-    value: PROFILE.phone,
-    href: `tel:${PROFILE.phone.replace(/\s+/g, '')}`,
-    icon: icons.phone,
-  },
+  ...(hasRealPhone
+    ? [
+        {
+          label: 'Phone',
+          value: PROFILE.phone,
+          href: `tel:${PROFILE.phone.replace(/\s+/g, '')}`,
+          icon: icons.phone,
+        },
+      ]
+    : []),
   {
     label: 'GitHub',
     value: '@shehzadaathertanveer',
@@ -95,8 +102,8 @@ const ContactSection = () => {
               Let&apos;s build something <span className="italic text-gold-light">together</span>.
             </h2>
             <p className="mt-5 max-w-lg text-sm leading-relaxed text-mist sm:text-base">
-              Got an idea, a project, or just want to talk tech? Leave a note below and it lands
-              straight in my private inbox — I&apos;ll get back to you.
+              Have a role, project or question? Send a note below and it lands directly in my
+              private inbox — I&apos;ll get back to you.
             </p>
 
             <div className="mt-9 rounded-2xl border border-white/[0.08] bg-white/[0.025] p-5 sm:p-6">
@@ -148,7 +155,7 @@ const ContactSection = () => {
             <div className="mb-6 flex items-baseline justify-between gap-4 border-b border-white/[0.06] pb-5">
               <h3 className="font-serif text-2xl text-parchment">Send a note</h3>
               <span className="text-[10px] font-semibold uppercase tracking-[0.24em] text-mist/50">
-                Replies within a day or two
+                Every message reaches me
               </span>
             </div>
 

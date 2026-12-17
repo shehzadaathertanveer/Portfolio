@@ -56,7 +56,10 @@ const RoomScene = ({ phase, onWake, catName = 'Luna' }) => {
   const mood = CAT_MOOD[phase] ?? 'sleeping'
 
   // Warm the cached wake-up poses while she sleeps so phase transitions stay smooth.
-  useEffect(() => preloadGingerCatMoods(['stretching', 'awake', 'angry', 'leaping']), [])
+  useEffect(
+    () => preloadGingerCatMoods(['stretching', 'awake', 'angry', 'leaping', 'eating']),
+    [],
+  )
 
   const handleCoverage = useCallback((side, value) => {
     setCover((prev) => (prev[side] === value ? prev : { ...prev, [side]: value }))

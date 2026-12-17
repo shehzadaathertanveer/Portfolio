@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 
-const CORD_MAX = 76
+const CORD_MAX = 88
 const CORD_TOGGLE = 34
+const VIEW_W = 240
 const VIEW_H = 306
+const CORD_ANCHOR = { x: 166, y: 178 }
+const CORD_REST = { x: 166, y: 242 }
 
 /**
  * A carved gothic side table holding a brass castle lantern and a stack of
  * well-worn books. Clicking the table (or the pull cord) toggles the lantern.
- * The cord can also be dragged down — it stretches, springs back, and a proper
- * pull toggles the lamp just like a real lantern chain.
+ * The cord can be dragged freely in any direction — the string stays attached
+ * to the lantern, stretches with the bead, springs back, and a proper pull
+ * toggles the lamp just like a real lantern chain.
  */
 const RoomTable = ({ on, onToggle }) => {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '')
@@ -16,11 +20,11 @@ const RoomTable = ({ on, onToggle }) => {
 
   const svgRef = useRef(null)
   const dragRef = useRef(null)
-  const pullRef = useRef(0)
+  const offsetRef = useRef({ x: 0, y: 0 })
   const springRef = useRef(0)
   const justToggledRef = useRef(false)
   const suppressTimerRef = useRef(0)
-  const [pull, setPull] = useState(0)
+  const [offset, setOffset] = useState({ x: 0, y: 0 })
   const [dragging, setDragging] = useState(false)
 
   const stopSpring = useCallback(() => {
@@ -38,27 +42,37 @@ const RoomTable = ({ on, onToggle }) => {
     [stopSpring],
   )
 
+  const suppressClick = useCallback((ms = 160) => {
+    justToggledRef.current = true
+    clearTimeout(suppressTimerRef.current)
+    suppressTimerRef.current = setTimeout(() => {
+      justToggledRef.current = false
+    }, ms)
+  }, [])
+
   const springBack = useCallback(
     (from) => {
       stopSpring()
-      if (from <= 0.5) {
-        pullRef.current = 0
-        setPull(0)
+      const fromLength = Math.hypot(from.x, from.y)
+      if (fromLength <= 0.5) {
+        offsetRef.current = { x: 0, y: 0 }
+        setOffset({ x: 0, y: 0 })
         return
       }
       const startedAt = performance.now()
       const run = (now) => {
-        const t = Math.min(1, (now - startedAt) / 640)
-        // Damped spring: falls quickly, gives a tiny bounce, then settles.
-        const value = Math.max(0, from * Math.exp(-6.4 * t) * Math.cos(11 * t))
-        pullRef.current = value
-        setPull(value)
+        const t = Math.min(1, (now - startedAt) / 680)
+        // Damped elastic return: snaps back quickly, wobbles slightly, settles.
+        const k = Math.exp(-5.6 * t) * (0.72 + 0.28 * Math.cos(10 * t))
+        const next = { x: from.x * k, y: from.y * k }
+        offsetRef.current = next
+        setOffset(next)
         if (t < 1) {
           springRef.current = requestAnimationFrame(run)
         } else {
           springRef.current = 0
-          pullRef.current = 0
-          setPull(0)
+          offsetRef.current = { x: 0, y: 0 }
+          setOffset({ x: 0, y: 0 })
         }
       }
       springRef.current = requestAnimationFrame(run)
@@ -73,19 +87,31 @@ const RoomTable = ({ on, onToggle }) => {
     const rect = svg?.getBoundingClientRect()
     if (!rect || rect.height === 0) return
     stopSpring()
+    const base = offsetRef.current
     const drag = {
       pointerId: event.pointerId,
+      startX: event.clientX,
       startY: event.clientY,
-      perPx: VIEW_H / rect.height,
+      baseX: base.x,
+      baseY: base.y,
+      perPxX: VIEW_W / rect.width,
+      perPxY: VIEW_H / rect.height,
     }
     dragRef.current = drag
     setDragging(true)
 
     const onMove = (moveEvent) => {
       if (drag.pointerId !== undefined && moveEvent.pointerId !== drag.pointerId) return
-      const delta = Math.max(0, Math.min(CORD_MAX, (moveEvent.clientY - drag.startY) * drag.perPx))
-      pullRef.current = delta
-      setPull(delta)
+      let nx = drag.baseX + (moveEvent.clientX - drag.startX) * drag.perPxX
+      let ny = drag.baseY + (moveEvent.clientY - drag.startY) * drag.perPxY
+      const length = Math.hypot(nx, ny)
+      if (length > CORD_MAX) {
+        nx = (nx / length) * CORD_MAX
+        ny = (ny / length) * CORD_MAX
+      }
+      const next = { x: nx, y: ny }
+      offsetRef.current = next
+      setOffset(next)
     }
 
     const onEnd = (endEvent) => {
@@ -102,16 +128,16 @@ const RoomTable = ({ on, onToggle }) => {
       if (dragRef.current !== drag) return
       dragRef.current = null
       setDragging(false)
-      const pulled = pullRef.current
+      const released = offsetRef.current
+      const pulled = Math.hypot(released.x, released.y)
       if (pulled >= CORD_TOGGLE) {
-        justToggledRef.current = true
-        clearTimeout(suppressTimerRef.current)
-        suppressTimerRef.current = setTimeout(() => {
-          justToggledRef.current = false
-        }, 160)
+        suppressClick()
         onToggle?.()
+      } else if (pulled > 4) {
+        // A short drag just plays with the cord — it should not count as a click.
+        suppressClick()
       }
-      springBack(pulled)
+      springBack(released)
     }
 
     window.addEventListener('pointermove', onMove)
@@ -129,7 +155,22 @@ const RoomTable = ({ on, onToggle }) => {
     onToggle?.()
   }
 
-  const beadY = 242 + pull
+  const beadX = CORD_REST.x + offset.x
+  const beadY = CORD_REST.y + offset.y
+  const vx = beadX - CORD_ANCHOR.x
+  const vy = beadY - CORD_ANCHOR.y
+  const cordLength = Math.hypot(vx, vy)
+  const ux = cordLength > 0.001 ? vx / cordLength : 0
+  const uy = cordLength > 0.001 ? vy / cordLength : 1
+  const tasselAngle = cordLength > 0.5 ? (Math.atan2(vy, vx) * 180) / Math.PI - 90 : 0
+  const stringEndX = beadX - ux * 4.6
+  const stringEndY = beadY - uy * 4.6
+  const dashStartX = CORD_ANCHOR.x + ux * 5
+  const dashStartY = CORD_ANCHOR.y + uy * 5
+  const dashEndX = beadX - ux * 12.5
+  const dashEndY = beadY - uy * 12.5
+  const hitEndX = beadX + ux * 18
+  const hitEndY = beadY + uy * 18
 
   return (
     <div className="room-table-wrap">
@@ -338,7 +379,7 @@ const RoomTable = ({ on, onToggle }) => {
         </svg>
       </button>
 
-      {/* pull cord: draggable chain on the right side of the lantern, springing back after a pull */}
+      {/* pull cord: draggable in any direction; the string stretches and springs back */}
       <button
         type="button"
         className={`lamp-cord ${dragging ? 'is-pulling' : ''} ${on ? 'is-on' : 'is-off'}`}
@@ -366,50 +407,69 @@ const RoomTable = ({ on, onToggle }) => {
           <circle cx="166" cy="178" r="2.3" fill="#7a5d2e" />
           <circle cx="165.4" cy="177.4" r="0.9" fill="rgba(255, 244, 214, 0.6)" />
 
-          {/* stretched string + bead */}
+          {/* stretched string + bead, tracking the bead in any direction */}
           <line
-            x1="166"
-            y1="178"
-            x2="166"
-            y2={beadY - 4}
+            x1={CORD_ANCHOR.x}
+            y1={CORD_ANCHOR.y}
+            x2={stringEndX}
+            y2={stringEndY}
             stroke={`url(#${id('cordGold')})`}
             strokeWidth="2.3"
             strokeLinecap="round"
+            opacity={cordLength > 6 ? 1 : 0}
           />
           <line
-            x1="166"
-            y1="182"
-            x2="166"
-            y2={Math.max(184, beadY - 12)}
+            x1={dashStartX}
+            y1={dashStartY}
+            x2={dashEndX}
+            y2={dashEndY}
             stroke="rgba(255, 244, 214, 0.32)"
             strokeWidth="0.7"
             strokeDasharray="2.2 3.4"
             strokeLinecap="round"
+            opacity={cordLength > 24 ? 1 : 0}
           />
           <circle
             className="lamp-cord-glow"
-            cx="166"
+            cx={beadX}
             cy={beadY}
             r="9"
             fill="rgba(255, 214, 130, 0.28)"
             style={{ opacity: on && !dragging ? 1 : 0 }}
           />
-          <circle className="lamp-cord-bead" cx="166" cy={beadY} r="5.1" fill={`url(#${id('bead')})`} />
-          <circle cx="164.3" cy={beadY - 1.7} r="1.35" fill="rgba(255, 248, 226, 0.75)" />
-          <path
-            d={`M 161.6 ${beadY + 4.4} H 170.4 L 172.2 ${beadY + 13.5} Q 166 ${beadY + 16.4} 159.8 ${beadY + 13.5} Z`}
-            fill="#b28a4e"
+          <circle
+            className="lamp-cord-bead"
+            cx={beadX}
+            cy={beadY}
+            r="5.1"
+            fill={`url(#${id('bead')})`}
           />
-          <path
-            d={`M 163.6 ${beadY + 5.4} L 162.4 ${beadY + 13.2} M 166 ${beadY + 5.4} L 166 ${beadY + 14} M 168.4 ${beadY + 5.4} L 169.6 ${beadY + 13.2}`}
-            stroke="#7b5f33"
-            strokeWidth="0.8"
-            opacity="0.75"
-            fill="none"
-          />
+          <circle cx={beadX - 1.7} cy={beadY - 1.7} r="1.35" fill="rgba(255, 248, 226, 0.75)" />
+          <g
+            transform={`translate(${beadX.toFixed(2)} ${beadY.toFixed(2)}) rotate(${tasselAngle.toFixed(1)})`}
+          >
+            <path
+              d="M -4.4 4.4 H 4.4 L 6.2 13.5 Q 0 16.4 -6.2 13.5 Z"
+              fill="#b28a4e"
+            />
+            <path
+              d="M -2.4 5.4 L -3.6 13.2 M 0 5.4 L 0 14 M 2.4 5.4 L 3.6 13.2"
+              stroke="#7b5f33"
+              strokeWidth="0.8"
+              opacity="0.75"
+              fill="none"
+            />
+          </g>
 
-          {/* generous invisible hit area along the whole chain */}
-          <line className="lamp-cord-hit" x1="166" y1="170" x2="166" y2="262" />
+          {/* generous invisible hit area along the whole chain and around the bead */}
+          <line
+            className="lamp-cord-hit"
+            x1={CORD_ANCHOR.x}
+            y1={CORD_ANCHOR.y - 8}
+            x2={hitEndX}
+            y2={hitEndY}
+          />
+          <circle className="lamp-cord-hit-dot" cx={beadX} cy={beadY} r="18" />
         </svg>
       </button>
     </div>
