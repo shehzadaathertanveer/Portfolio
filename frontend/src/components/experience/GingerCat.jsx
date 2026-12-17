@@ -76,9 +76,13 @@ export default function GingerCat({
       return { resolved, spec: CAT_ANIM[resolved] }
     }
 
-    const drawTrackedEyes = (frameIndex, spec) => {
-      if (!canTrack('awake') || runningRef.current) return
-      const time = (frameIndex / spec.frames) * spec.duration
+    // Redraw the pupils of the awake standing pose with live pointer tracking.
+    // Only the `awake` side-view pose uses these coordinates — any other pose
+    // (stretching, looking, angry...) must never get an extra pair of eyes.
+    const drawTrackedEyes = (frameIndex, spec, resolved) => {
+      if (resolved !== 'awake' || !lookRef.current || reducedMotion) return
+      if (runningRef.current) return
+      const time = ((frameIndex % spec.frames) / spec.frames) * spec.duration
       const [bStart, bEnd] = CAT_AWAKE_EYES.blinkRange
       if (time > bStart && time < bEnd) return
 
@@ -97,19 +101,24 @@ export default function GingerCat({
       ctx.scale(sx, sy)
       ctx.translate(-view.x, -view.y)
 
+      // Cover the full painted eye (iris + outline) so the tracked pupil never
+      // sits on top of a second, larger eye underneath.
       for (const eye of eyes) {
         ctx.fillStyle = '#f5b027'
         ctx.beginPath()
-        ctx.ellipse(eye.x, eye.y, 4.1, 3.8, 0, 0, Math.PI * 2)
+        ctx.ellipse(eye.x, eye.y, 4.8, 4.4, 0, 0, Math.PI * 2)
         ctx.fill()
+        ctx.strokeStyle = 'rgba(78, 30, 6, 0.55)'
+        ctx.lineWidth = 0.8
+        ctx.stroke()
 
         ctx.fillStyle = '#111111'
         ctx.beginPath()
-        ctx.ellipse(eye.x + look.x, eye.y + look.y, 1.55, 3.35, 0, 0, Math.PI * 2)
+        ctx.ellipse(eye.x + look.x, eye.y + look.y, 1.6, 3.6, 0, 0, Math.PI * 2)
         ctx.fill()
 
         ctx.fillStyle = '#ffffff'
-        ctx.fillRect(eye.x + look.x - 1.9, eye.y + look.y - 2.2, 1.35, 1.35)
+        ctx.fillRect(eye.x + look.x - 2, eye.y + look.y - 2.4, 1.4, 1.4)
       }
       ctx.restore()
     }
@@ -141,7 +150,7 @@ export default function GingerCat({
       ctx.globalCompositeOperation = 'source-over'
       currentFrame = frameIndex
       currentMoodKey = `${resolved}|${runningRef.current ? 'run' : 'idle'}`
-      drawTrackedEyes(frameIndex, spec)
+      drawTrackedEyes(frameIndex, spec, resolved)
     }
 
     const measure = () => {

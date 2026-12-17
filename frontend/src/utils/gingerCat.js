@@ -184,68 +184,63 @@ export function createGingerCatPainter(gridSize = CAT_GRID) {
     ctx.save()
     ctx.translate(hx, hy)
     ctx.rotate(tilt)
-    // far ear
+
+    // Far (left) ear
     ctx.fillStyle = '#cf5a19'
     ctx.beginPath()
     if (flat) {
-      ctx.moveTo(-15, -8)
-      ctx.lineTo(0, -22)
-      ctx.lineTo(2, -9)
+      ctx.moveTo(-15, -10)
+      ctx.lineTo(-10, -24)
+      ctx.lineTo(1, -13)
     } else {
-      ctx.moveTo(-13, -11)
-      ctx.lineTo(-9, -31)
-      ctx.lineTo(4, -17)
+      ctx.moveTo(-16, -12)
+      ctx.lineTo(-12, -35)
+      ctx.lineTo(-1, -16)
     }
     ctx.closePath()
     ctx.fill()
     ctx.fillStyle = pink
     ctx.beginPath()
     if (flat) {
-      ctx.moveTo(-11, -10)
-      ctx.lineTo(-1, -18)
-      ctx.lineTo(0, -11)
+      ctx.moveTo(-11, -12.5)
+      ctx.lineTo(-9, -20)
+      ctx.lineTo(-2.5, -14)
     } else {
-      ctx.moveTo(-10, -13)
-      ctx.lineTo(-8, -25)
-      ctx.lineTo(1, -17)
+      ctx.moveTo(-12.8, -15.5)
+      ctx.lineTo(-11, -28)
+      ctx.lineTo(-5, -18)
     }
     ctx.closePath()
     ctx.fill()
 
-    // near ear
+    // Near (right) ear — mirrored shape, so both ears read as a clean pair
     ctx.fillStyle = '#e07a32'
     ctx.beginPath()
     if (flat) {
-      ctx.moveTo(2, -18)
-      ctx.lineTo(15, -22)
-      ctx.lineTo(18, -8)
+      ctx.moveTo(1, -13)
+      ctx.lineTo(13, -24)
+      ctx.lineTo(18, -10)
     } else {
-      ctx.moveTo(3, -18)
-      ctx.lineTo(14, -33)
-      ctx.lineTo(21, -13)
+      ctx.moveTo(0, -16)
+      ctx.lineTo(12, -36)
+      ctx.lineTo(17, -11)
     }
     ctx.closePath()
     ctx.fill()
     ctx.fillStyle = pink
     ctx.beginPath()
     if (flat) {
-      ctx.moveTo(5, -16)
-      ctx.lineTo(13, -19)
-      ctx.lineTo(15, -11)
+      ctx.moveTo(4.5, -13.5)
+      ctx.lineTo(11, -20)
+      ctx.lineTo(14, -12)
     } else {
-      ctx.moveTo(6, -17)
-      ctx.lineTo(13, -27)
-      ctx.lineTo(17, -14)
+      ctx.moveTo(3.5, -17.5)
+      ctx.lineTo(10.5, -28.5)
+      ctx.lineTo(13.5, -14.5)
     }
     ctx.closePath()
     ctx.fill()
 
-    if (!flat) {
-      ctx.fillStyle = cream
-      ctx.beginPath()
-      ctx.ellipse(8, -19, 1.9, 2.6, -0.2, 0, Math.PI * 2)
-      ctx.fill()
-    }
     ctx.restore()
   }
 
@@ -628,8 +623,11 @@ export function createGingerCatPainter(gridSize = CAT_GRID) {
       drawOmegaMouth(ctx, noseX, noseY, 0.95)
     }
 
-    // Whiskers
-    drawWhiskers(ctx, frontFace ? headX : headX + 18, headY + 8, 25, 25)
+    // Whiskers fan out from the pads beside the nose
+    drawWhiskers(ctx, noseX, noseY, {
+      left: frontFace ? 21 : 15,
+      right: frontFace ? 21 : 24,
+    })
   }
 
   // ----------------------------------------------------------------
@@ -850,7 +848,7 @@ export function createGingerCatPainter(gridSize = CAT_GRID) {
     drawOmegaMouth(ctx, nx, ny + 0.4, 0.9)
 
     // whiskers
-    drawWhiskers(ctx, hx + 6, hy + 8.4, 30, 29)
+    drawWhiskers(ctx, nx, ny, { left: 15, right: 24 })
   }
 
   // ----------------------------------------------------------------
@@ -1117,7 +1115,7 @@ export function createGingerCatPainter(gridSize = CAT_GRID) {
       drawOmegaMouth(ctx, nx, ny + 0.4, 0.9)
     }
 
-    drawWhiskers(ctx, 6, 8.4, 29, 27)
+    drawWhiskers(ctx, nx, ny, { left: 15, right: 24 })
     ctx.restore()
   }
 

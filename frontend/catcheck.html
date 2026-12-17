@@ -1,0 +1,38 @@
+<!doctype html>
+<html>
+<head>
+<style>
+  body { margin: 0; background: #1b2233; font-family: sans-serif; color: #ddd; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px; }
+  .cell { text-align: center; font-size: 12px; }
+  canvas { display: block; width: 300px; height: 300px; image-rendering: pixelated; background: #2a3147; }
+</style>
+</head>
+<body>
+<div class="row" id="row"></div>
+<script type="module">
+import { getGingerCatFrame, CAT_ANIM } from '/src/utils/gingerCat.js'
+const moods = [
+  ['sleeping', 0], ['sleeping', 5], ['stirring', 10], ['stirring', 20],
+  ['stretching', 8], ['stretching', 16], ['stretching', 24],
+  ['looking', 0], ['looking', 10], ['angry', 4], ['awake', 0], ['awake', 9],
+]
+const row = document.getElementById('row')
+for (const [mood, frame] of moods) {
+  const f = getGingerCatFrame({ mood, frame })
+  const cell = document.createElement('div')
+  cell.className = 'cell'
+  const c = document.createElement('canvas')
+  c.width = 340; c.height = 340
+  const ctx = c.getContext('2d')
+  ctx.imageSmoothingEnabled = false
+  ctx.drawImage(f.canvas, 0, 0, 170, 170, 0, 0, 340, 340)
+  const label = document.createElement('div')
+  label.textContent = mood + ' ' + frame
+  cell.append(c, label)
+  row.append(cell)
+}
+window.__done = true
+</script>
+</body>
+</html>
