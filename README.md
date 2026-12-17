@@ -74,28 +74,6 @@ npm run seed   # optional: inserts 6 sample projects
 npm run dev    # http://localhost:5000
 ```
 
-Configure `backend/.env` (copy from `.env.example`):
-
-```env
-NODE_ENV=development
-PORT=5000
-MONGO_URI=mongodb+srv://username:password@cluster.mongodb.net/database?retryWrites=true&w=majority
-CLIENT_URL=http://localhost:5173
-JWT_SECRET=replace-with-a-long-random-secret-string
-JWT_EXPIRES_IN=7d
-ADMIN_USERNAME=you@example.com
-ADMIN_PASSWORD=replace-with-a-strong-password
-CONTACT_EMAIL=you@example.com
-CLOUDINARY_CLOUD_NAME=your-cloud-name
-CLOUDINARY_API_KEY=your-api-key
-CLOUDINARY_API_SECRET=your-api-secret
-SMTP_MAIL=your-sender@gmail.com
-SMTP_PASSWORD=your-gmail-app-password
-SMTP_HOST=smtp.gmail.com
-SMTP_PORT=465
-```
-
-All secrets live only in `backend/.env`, which is git-ignored. Never commit it.
 
 ### 2. Frontend
 
