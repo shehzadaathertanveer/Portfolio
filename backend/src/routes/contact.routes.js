@@ -2,6 +2,7 @@ import { Router } from 'express'
 import * as contactController from '../controllers/contact.controller.js'
 import { protect } from '../middleware/auth.js'
 import { asyncHandler } from '../middleware/asyncHandler.js'
+import { contactLimiter } from '../middleware/rateLimit.js'
 import { validate } from '../middleware/validate.js'
 
 const router = Router()
@@ -22,7 +23,7 @@ const contactSchema = {
 router
   .route('/')
   .get(protect, asyncHandler(contactController.listMessages))
-  .post(validate(contactSchema), asyncHandler(contactController.sendMessage))
+  .post(contactLimiter, validate(contactSchema), asyncHandler(contactController.sendMessage))
 
 router.patch('/:id/read', protect, asyncHandler(contactController.markMessageRead))
 router.delete('/:id', protect, asyncHandler(contactController.deleteMessage))

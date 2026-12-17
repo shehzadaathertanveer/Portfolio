@@ -6,15 +6,35 @@ const start = async () => {
   try {
     await connectDB()
     const server = app.listen(env.port, () => {
-      console.log(`Server running on http://localhost:${env.port} [${env.nodeEnv}]`)
+      console.log(`Server running on port ${env.port} [${env.nodeEnv}]`)
     })
 
-    const shutdown = async (signal) => {
+    let shuttingDown = false
+    const shutdown = (signal) => {
+      if (shuttingDown) return
+      shuttingDown = true
       console.log(`\n${signal} received. Shutting down gracefully...`)
-      server.close(async () => {
-        await disconnectDB()
-        process.exit(0)
+
+      const forceExit = setTimeout(() => {
+        console.error('Forced shutdown after timeout.')
+        process.exit(1)
+      }, 10000)
+      forceExit.unref()
+
+      server.close(async (error) => {
+        try {
+          await disconnectDB()
+        } catch (dbError) {
+          console.error('Error while closing MongoDB connection:', dbError.message)
+        } finally {
+          clearTimeout(forceExit)
+          process.exit(error ? 1 : 0)
+        }
       })
+      // Stop keep-alive sockets from delaying a deploy restart.
+      if (typeof server.closeIdleConnections === 'function') {
+        server.closeIdleConnections()
+      }
     }
 
     process.on('SIGINT', () => shutdown('SIGINT'))

@@ -13,7 +13,7 @@ Repo: [github.com/shehzadaathertanveer/Portfolio](https://github.com/shehzadaath
   - **Lamp** — click the table/lantern to toggle it, or grab the brass pull cord beside the lantern and drag it freely in any direction: the string stays attached, stretches, toggles the lamp once pulled past its threshold and springs back. The table itself stays perfectly still.
 - **Luna's meltdown** — click her on the sill: she stirs in her sleep, then wakes slowly from her sleeping loaf with a long stretch + yawn → opens her eyes → unsheathes her claws with a hiss → leaps at the screen → wild RGB glitch chaos + canvas glass shatter (2 s), flashing only the **starred projects** → 8 faster and faster reality flips between the intro page and the projects page → a spooky castle hallway where a little sheet ghost rushes the viewer and Luna chases it off → screen-wide white **BOOM** → the real site arrives.
 - **Revealed portfolio** — an editorial intro hero (with Luna's portrait card and clear hire-me positioning), **About** (profile facts and core strengths), a **royal gallery** of projects with ornate gilt frames, cover-only wall frames and a clean image slider in the lightbox, **Skills & Services** (grouped stack, services, four-step process), contact section and footer. The sticky nav highlights the active section.
-- **Starred projects** — mark up to **4** projects as starred in the studio. Only starred work appears in the intro meltdown flashes and the reality-flip snapshots. Project artwork can be a Cloudinary URL; paste URLs or upload directly with an unsigned preset. The wall frame always shows the cover only — the lightbox slider browses the full gallery (cover first).
+- **Starred projects** — mark up to **4** projects as starred in the studio. Only starred work appears in the intro meltdown flashes and the reality-flip snapshots. Project artwork can be a Cloudinary URL; paste URLs or upload up to 12 images per project through the secure backend. The wall frame always shows the cover only — the lightbox slider browses the full gallery (cover first).
 - **Feed Luna** — the floating **Feed Luna** button hands you a pixel treat that follows your cursor. Luna chases it wherever you move; click (or tap) to drop the treat, she runs over, munches it with big googly eyes and floating hearts, and the feed is counted. Escape cancels. The wandering pixel cat hides while the game runs.
 - **Admin studio** (`/studio-7f3a9c`) — JWT-protected dashboard with visitor insights, project CRUD, message inbox, and a **Luna** tab: rename the cat across the whole site and see feed stats (total treats, unique feeders, today, 7-day bar chart).
 - **Global pixel companion** — a small procedural, Bayer-dithered ginger cat wanders the bottom of the revealed site (canvas-painted, no image assets). Drag her around if you catch her.
@@ -25,6 +25,8 @@ Repo: [github.com/shehzadaathertanveer/Portfolio](https://github.com/shehzadaath
 
 ```
 PORTFOLIO/
+├── .github/workflows/deploy-frontend.yml   # GitHub Pages CI/CD
+├── render.yaml                            # Render backend blueprint
 ├── backend/
 │   ├── src/
 │   │   ├── config/          # env.js, db.js
@@ -110,6 +112,35 @@ Studio image uploads go through the authenticated backend (`POST /api/uploads/im
 ### Admin panel
 
 Open `http://localhost:5173/studio-7f3a9c` and sign in with the `ADMIN_USERNAME` / `ADMIN_PASSWORD` from `backend/.env`. The password can be changed from the **Site & Security** tab, and **Forgot password?** emails a one-time reset link (valid 30 minutes) via SMTP. Contact form submissions are also emailed to `CONTACT_EMAIL` with the message contents and a button to open the studio. **Change the password and JWT secret before deploying.** The public site never links to or mentions the studio path.
+
+## ☁️ Deployment (GitHub Pages + Render)
+
+The repo is wired for a static **GitHub Pages** frontend talking to a **Render** Node API. No secrets are needed in the frontend build — only the public API URL.
+
+### 1. Deploy the backend on Render
+
+1. In Render, choose **New → Blueprint** and select this repository. The root `render.yaml` creates the `shehzada-portfolio-api` web service with root directory `backend`, build command `npm ci --omit=dev`, start command `npm start`, and health check `/api/health`.
+2. Fill in the environment variables when prompted (copy the values from your local `backend/.env`):
+   - `CLIENT_URL` → `https://<github-username>.github.io/Portfolio` (no trailing slash; the first URL is used for links inside emails, and its origin is allowed by CORS).
+   - `MONGO_URI`, `JWT_SECRET`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `CONTACT_EMAIL`
+   - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`
+   - `SMTP_MAIL`, `SMTP_PASSWORD` (`SMTP_HOST=smtp.gmail.com` and `SMTP_PORT=465` are preset in `render.yaml`)
+3. Deploy and open `https://<your-service>.onrender.com/api/health` — it should return `{ "success": true, ... }`.
+4. Your API base URL for the frontend is `https://<your-service>.onrender.com/api`.
+
+> On the free Render plan the service sleeps after inactivity. The frontend waits up to 60s and shows a “waking up” message on the first request.
+
+### 2. Deploy the frontend on GitHub Pages
+
+1. In the GitHub repo: **Settings → Pages → Build and deployment → Source** = **GitHub Actions**.
+2. Add a repository variable: **Settings → Secrets and variables → Actions → Variables → New repository variable**
+   - Name: `VITE_API_URL`
+   - Value: `https://<your-service>.onrender.com/api`
+3. Optional: add `VITE_BASE_PATH` if you use a custom domain or a user site (`/`). By default the workflow builds for `/<repository-name>/`, e.g. `/Portfolio/`.
+4. Push to `main` (or run **Actions → Deploy frontend to GitHub Pages → Run workflow**). The workflow runs lint + build, generates `404.html` and `.nojekyll` for SPA deep links, and deploys `frontend/dist`.
+5. Site: `https://<github-username>.github.io/Portfolio/` — studio: `https://<github-username>.github.io/Portfolio/studio-7f3a9c`. Deep links and password-reset links work via the generated `404.html`.
+
+**Production hardening included:** fail-fast env validation (strong JWT secret, password length, absolute `CLIENT_URL`), strict CORS allow-list with comma-separated origins, Helmet security headers (`x-powered-by` disabled), production rate limiting (global, auth, contact), 10kb request body limits, JSON 404/error responses without stack traces, graceful shutdown for deploys, and `trust proxy` for Render. Rate limits are skipped outside `NODE_ENV=production` so local development and tests are never throttled. `.env` files remain git-ignored; never commit real keys.
 
 ## 🔌 API Endpoints
 
