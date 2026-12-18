@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { cloudinarySrcSet, optimizeCloudinary } from '../../utils/images'
+import { projectCoverImage } from '../../utils/images'
 
 const PALETTES = [
   { from: '#14263f', to: '#0a1526', accent: '#e9d6ab', glow: 'rgba(126, 160, 220, 0.36)' },
@@ -30,12 +30,10 @@ const ProjectArtwork = ({ project, index = 0, priority = false }) => {
     return (
       <span className="poster-image-wrap">
         <img
-          src={optimizeCloudinary(imageUrl, priority ? 1400 : 960)}
-          srcSet={cloudinarySrcSet(imageUrl, [480, 720, 960, 1400, 1920])}
-          sizes="(min-width: 1024px) 360px, (min-width: 640px) 44vw, 92vw"
+          {...projectCoverImage(imageUrl, { priority })}
           alt=""
           loading={priority ? 'eager' : 'lazy'}
-          fetchPriority={priority ? 'low' : 'auto'}
+          fetchPriority={priority ? 'high' : 'auto'}
           decoding="async"
           className="poster-image"
           onError={() => setFailed(true)}

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { playSfx } from '../../utils/sound'
 
 // Must match PHASE_DURATIONS[PHASE.ATTACK] in useIntroSequence.
 const TOTAL = 2600
@@ -553,10 +554,24 @@ const WindowBreak = () => {
     }
 
     let rafId = 0
+    let impactSounded = false
+    let shatterSounded = false
     const start = performance.now()
 
     const render = (now) => {
       const elapsed = now - start
+
+      // The paw thump/crack and the single pane shatter follow the canvas
+      // timeline, so audio and visuals stay frame-accurate.
+      if (!impactSounded && elapsed >= T_IMPACT) {
+        impactSounded = true
+        playSfx('impact')
+      }
+      if (!shatterSounded && elapsed >= T_SHATTER) {
+        shatterSounded = true
+        playSfx('shatter')
+      }
+
       ctx.clearRect(0, 0, width, height)
 
       if (elapsed < T_SHATTER) {

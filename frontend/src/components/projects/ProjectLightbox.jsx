@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { cloudinarySrcSet, getProjectImages, optimizeCloudinary } from '../../utils/images'
+import { preloadImage } from '../../utils/imageCache'
+import { getProjectImages, projectFullscreenImage } from '../../utils/images'
 import { CornerOrnament } from './ProjectFrame'
 import ProjectGallery from './ProjectGallery'
 
@@ -47,6 +48,17 @@ const ProjectFullscreen = ({ images, index, title, onIndexChange, onClose }) => 
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [go])
 
+  // Warm the neighbouring full-screen shots while one is on screen so stepping
+  // through the fullscreen viewer is instant.
+  useEffect(() => {
+    if (count < 2) return
+    const next = images[(active + 1) % count]
+    const prev = images[(active - 1 + count) % count]
+    for (const url of [next, prev]) {
+      preloadImage({ ...projectFullscreenImage(url), priority: 'low' })
+    }
+  }, [active, count, images])
+
   if (count === 0) return null
 
   const src = images[active]
@@ -68,9 +80,7 @@ const ProjectFullscreen = ({ images, index, title, onIndexChange, onClose }) => 
       <div className="project-fullscreen-stage">
         <img
           key={src}
-          src={optimizeCloudinary(src, 1920)}
-          srcSet={cloudinarySrcSet(src, [960, 1400, 1920, 2560])}
-          sizes="100vw"
+          {...projectFullscreenImage(src)}
           alt={`${title} screenshot ${active + 1}`}
           className="project-fullscreen-image"
           draggable="false"

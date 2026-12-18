@@ -1,5 +1,7 @@
-import { WORLD_CYCLES } from '../../hooks/useIntroSequence'
-import { optimizeCloudinary } from '../../utils/images'
+import { useEffect } from 'react'
+import { WORLD_CYCLES, WORLD_STEPS } from '../../hooks/useIntroSequence'
+import { playSfx } from '../../utils/sound'
+import { projectCoverImage } from '../../utils/images'
 
 const TONES = ['blue', 'red', 'green', 'violet']
 
@@ -90,9 +92,10 @@ const ProjectsWorld = ({ projects = [] }) => {
                 {project.imageUrl && (
                   <img
                     className="world-frame-img"
-                    src={optimizeCloudinary(project.imageUrl, 640)}
+                    {...projectCoverImage(project.imageUrl)}
                     alt=""
                     loading="eager"
+                    decoding="async"
                   />
                 )}
                 <span className="world-frame-no">Nº {String(index + 1).padStart(2, '0')}</span>
@@ -115,6 +118,10 @@ const ProjectsWorld = ({ projects = [] }) => {
  * the flip stays light and never touches the live page underneath.
  */
 const WorldFlip = ({ step, catName, projects = [] }) => {
+  useEffect(() => {
+    playSfx('flip', { step: Math.min(step, WORLD_STEPS.length - 1) })
+  }, [step])
+
   const isExitFlash = step >= WORLD_CYCLES * 2
   const isIntro = step % 2 === 0
   const cycle = Math.min(WORLD_CYCLES, Math.floor(step / 2) + 1)

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { feedService } from '../../services/feedService'
 import { preloadGingerCatMoods } from '../../utils/gingerCat'
+import { playSfx } from '../../utils/sound'
 import { getVisitorId } from '../../utils/visitor'
 import GingerCat from './GingerCat'
 
@@ -113,6 +114,8 @@ const FeedCat = ({ catName = 'Luna' }) => {
       y: Math.max(80, Math.min(window.innerHeight - 120, lastPointer.current.y)),
     }
 
+    let dragPointer = null
+
     const placeTreat = (x, y) => {
       const el = treatRef.current
       if (el) el.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`
@@ -124,26 +127,77 @@ const FeedCat = ({ catName = 'Luna' }) => {
       if (flipRef.current) flipRef.current.style.transform = `scaleX(${dir})`
     }
 
-    placeTreat(pointer.current.x, pointer.current.y)
+    const clampPoint = (x, y) => ({
+      x: Math.max(16, Math.min(window.innerWidth - 16, x)),
+      y: Math.max(64, Math.min(window.innerHeight - 24, y)),
+    })
+
+    const moveTreatTo = (x, y) => {
+      const point = clampPoint(x, y)
+      pointer.current = point
+      lastPointer.current = point
+      placeTreat(point.x, point.y)
+      return point
+    }
+
+    const dropTreat = (x, y) => {
+      if (droppedRef.current || eatingRef.current) return
+      const point = moveTreatTo(x, y)
+      droppedRef.current = true
+      dropPoint.current = { x: point.x, y: point.y }
+      setDropped(true)
+      playSfx('treatDrop')
+    }
+
+    moveTreatTo(pointer.current.x, pointer.current.y)
     placeCat()
 
     const onPointerMove = (event) => {
       if (droppedRef.current || eatingRef.current) return
-      pointer.current = { x: event.clientX, y: event.clientY }
-      placeTreat(event.clientX, event.clientY)
+      if (event.pointerType === 'mouse') {
+        if (dragPointer !== null) return
+      } else if (dragPointer === null || event.pointerId !== dragPointer) {
+        return
+      }
+      moveTreatTo(event.clientX, event.clientY)
     }
 
     const onPointerDown = (event) => {
       if (droppedRef.current || eatingRef.current) return
-      if (event.target instanceof Element && event.target.closest('.feed-cancel-btn')) return
+      if (event.target instanceof Element && event.target.closest('.feed-cancel-btn, .sound-toggle')) return
       if (event.button !== undefined && event.button !== 0 && event.pointerType === 'mouse') return
+      if (dragPointer !== null) return
       event.preventDefault()
       event.stopPropagation()
-      droppedRef.current = true
-      dropPoint.current = { x: event.clientX, y: event.clientY }
-      pointer.current = { x: event.clientX, y: event.clientY }
-      placeTreat(event.clientX, event.clientY)
-      setDropped(true)
+
+      if (event.pointerType === 'mouse') {
+        dropTreat(event.clientX, event.clientY)
+        return
+      }
+
+      // Touch/pen: let the treat follow the finger, then drop it on release.
+      dragPointer = event.pointerId ?? 0
+      moveTreatTo(event.clientX, event.clientY)
+    }
+
+    const onPointerUp = (event) => {
+      if (dragPointer === null || event.pointerId !== dragPointer) return
+      dragPointer = null
+      if (droppedRef.current || eatingRef.current) return
+      event.preventDefault()
+      dropTreat(event.clientX, event.clientY)
+    }
+
+    const onPointerCancel = (event) => {
+      if (dragPointer !== null && event.pointerId === dragPointer) dragPointer = null
+    }
+
+    const onClick = (event) => {
+      if (event.target instanceof Element && event.target.closest('.feed-cancel-btn, .sound-toggle')) return
+      // Tapping anywhere drops the treat; never let the same tap activate the
+      // page control underneath the transparent overlay.
+      event.preventDefault()
+      event.stopPropagation()
     }
 
     const onKeyDown = (event) => {
@@ -155,6 +209,9 @@ const FeedCat = ({ catName = 'Luna' }) => {
 
     window.addEventListener('pointermove', onPointerMove, { passive: true })
     window.addEventListener('pointerdown', onPointerDown, true)
+    window.addEventListener('pointerup', onPointerUp, true)
+    window.addEventListener('pointercancel', onPointerCancel, true)
+    window.addEventListener('click', onClick, true)
     window.addEventListener('keydown', onKeyDown)
 
     let rafId = 0
@@ -206,6 +263,7 @@ const FeedCat = ({ catName = 'Luna' }) => {
             setMoving(false)
           }
           setEating(true)
+          playSfx('catMunch')
           if (!fedRef.current) {
             fedRef.current = true
             const x = cat.x
@@ -228,6 +286,9 @@ const FeedCat = ({ catName = 'Luna' }) => {
       cancelAnimationFrame(rafId)
       window.removeEventListener('pointermove', onPointerMove)
       window.removeEventListener('pointerdown', onPointerDown, true)
+      window.removeEventListener('pointerup', onPointerUp, true)
+      window.removeEventListener('pointercancel', onPointerCancel, true)
+      window.removeEventListener('click', onClick, true)
       window.removeEventListener('keydown', onKeyDown)
       delete document.documentElement.dataset.feeding
       document.body.style.cursor = previousCursor

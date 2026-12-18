@@ -3,6 +3,7 @@ import { PHASE } from '../../hooks/useIntroSequence'
 import { PROFILE } from '../../utils/constants'
 import { preloadGingerCatMoods } from '../../utils/gingerCat'
 import { createRandom } from '../../utils/random'
+import { playSfx } from '../../utils/sound'
 import CastleBackdrop from './CastleBackdrop'
 import CastleBanner from './CastleBanner'
 import Curtain from './Curtain'
@@ -76,6 +77,18 @@ const RoomScene = ({ phase, onWake, onSkip, catName = 'Luna' }) => {
     [],
   )
 
+  // Every beat of Luna's wake-up story has its own little voice.
+  useEffect(() => {
+    const cue = {
+      [PHASE.STIR]: 'stir',
+      [PHASE.STRETCH]: 'yawn',
+      [PHASE.AWAKE]: 'mrrp',
+      [PHASE.CLAWS]: 'angry',
+      [PHASE.ATTACK]: 'leap',
+    }[phase]
+    if (cue) playSfx(cue)
+  }, [phase])
+
   // Lighting is derived from the three interactive objects:
   // lantern on/off, window sashes open/closed and how much glass the curtains hide.
   // Writing the CSS variables straight to the root keeps curtain drags off the
@@ -123,6 +136,21 @@ const RoomScene = ({ phase, onWake, onSkip, catName = 'Luna' }) => {
     },
     [],
   )
+
+  const handleWindowToggle = useCallback(() => {
+    // Read the ref so quick repeated clicks never act on a stale closure.
+    const next = !lightRef.current.windowOpen
+    lightRef.current.windowOpen = next
+    setWindowOpen(next)
+    playSfx(next ? 'windowOpen' : 'windowClose')
+  }, [])
+
+  const handleLampToggle = useCallback(() => {
+    const next = !lightRef.current.lampOn
+    lightRef.current.lampOn = next
+    setLampOn(next)
+    playSfx(next ? 'lampOn' : 'lampOff')
+  }, [])
 
   const wake = () => {
     if (phase === PHASE.INTRO) onWake()
@@ -196,7 +224,7 @@ const RoomScene = ({ phase, onWake, onSkip, catName = 'Luna' }) => {
             </div>
 
             <div className="window-stage">
-              <WindowScene open={windowOpen} onToggle={() => setWindowOpen((value) => !value)} />
+              <WindowScene open={windowOpen} onToggle={handleWindowToggle} />
 
               <Curtain side="left" onCoverage={handleCoverage} />
               <Curtain side="right" onCoverage={handleCoverage} />
@@ -278,7 +306,7 @@ const RoomScene = ({ phase, onWake, onSkip, catName = 'Luna' }) => {
 
             {/* carved table and castle lantern centered to the right of the window */}
             <div className="room-flank room-flank--right">
-              <RoomTable on={lampOn} onToggle={() => setLampOn((value) => !value)} />
+              <RoomTable on={lampOn} onToggle={handleLampToggle} />
             </div>
           </div>
         </div>

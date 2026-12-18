@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { playSfx } from '../../utils/sound'
 import GingerCat from './GingerCat'
 
 // Must match PHASE_DURATIONS[PHASE.HALLWAY] (19200ms) in useIntroSequence.
@@ -727,14 +728,56 @@ const CorridorScene = () => (
  * rushes the screen. Luna leaps in and chases it off, the far doors swing open,
  * and she walks through while the camera follows her into the light.
  */
+const playStageSfx = (stage) => {
+  switch (stage) {
+    case 'wander':
+      playSfx('ghostBoo', { volume: 0.55, delay: 0.1 })
+      break
+    case 'hand':
+      playSfx('handScrape')
+      break
+    case 'stare':
+      playSfx('lightning', { volume: 0.85 })
+      playSfx('ghostBoo', { volume: 0.48, delay: 0.35 })
+      break
+    case 'approach':
+      playSfx('whisper')
+      playSfx('lightning', { volume: 0.55, delay: 0.04 })
+      break
+    case 'rush':
+      playSfx('ghostBoo', { volume: 0.95 })
+      playSfx('lightning', { volume: 0.8, delay: 0.04 })
+      break
+    case 'scare':
+      playSfx('catAttack')
+      break
+    case 'door':
+      playSfx('doorOpen')
+      break
+    case 'flash':
+      playSfx('reveal')
+      break
+    default:
+      break
+  }
+}
+
 const HauntedHallway = () => {
   const [stage, setStage] = useState('wander')
 
   useEffect(() => {
-    const timers = SCHEDULE.slice(1).map(({ at, stage: next }) =>
-      setTimeout(() => setStage(next), at),
+    let cancelled = false
+    const timers = SCHEDULE.map(({ at, stage: next }) =>
+      setTimeout(() => {
+        if (cancelled) return
+        setStage(next)
+        playStageSfx(next)
+      }, at),
     )
-    return () => timers.forEach((id) => clearTimeout(id))
+    return () => {
+      cancelled = true
+      timers.forEach((id) => clearTimeout(id))
+    }
   }, [])
 
   const catVisible = stage === 'scare' || stage === 'door'

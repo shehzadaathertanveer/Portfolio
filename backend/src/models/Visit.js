@@ -35,6 +35,12 @@ const visitSchema = new mongoose.Schema(
       maxlength: 400,
       default: '',
     },
+    // Refreshed by the lightweight presence heartbeat while the visitor has
+    // the tab open, so the studio can show who is on the site right now.
+    lastSeenAt: {
+      type: Date,
+      default: Date.now,
+    },
   },
   {
     timestamps: { createdAt: true, updatedAt: false },
@@ -42,5 +48,6 @@ const visitSchema = new mongoose.Schema(
 )
 
 visitSchema.index({ createdAt: -1 })
+visitSchema.index({ lastSeenAt: -1 })
 
 export const Visit = mongoose.model('Visit', visitSchema)

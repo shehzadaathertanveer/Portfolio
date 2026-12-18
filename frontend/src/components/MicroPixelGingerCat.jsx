@@ -241,6 +241,11 @@ export default function MicroPixelGingerCat({
       if (isHidden()) return
       if (event.button !== undefined && event.button !== 0 && event.pointerType === 'mouse') return
       if (isDragging) return
+      // Never steal taps from buttons/links when she wanders across them (the
+      // Feed button sits in the same corner she rests on narrow screens).
+      if (event.target instanceof Element && event.target.closest(
+        'button, a, input, textarea, select, label, [role="button"], .sound-toggle',
+      )) return
       if (!inCat(event.clientX, event.clientY)) return
 
       event.preventDefault()

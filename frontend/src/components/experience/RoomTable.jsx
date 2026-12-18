@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { playSfx } from '../../utils/sound'
 
 const CORD_MAX = 96
 const CORD_TOGGLE = 36
@@ -110,6 +111,7 @@ const TableBook = ({ book, wrapRef }) => {
     const started = performance.now()
     const duration = 680
     setPhase('falling')
+    playSfx('bookWhoosh', { pan: to.x >= from.x ? 0.25 : -0.25 })
     const step = (now) => {
       const t = Math.min(1, (now - started) / duration)
       const glide = 1 - (1 - t) ** 2
@@ -125,6 +127,7 @@ const TableBook = ({ book, wrapRef }) => {
         apply({ x: to.x, y: to.y, rot: to.rot })
         setCommitted({ x: to.x, y: to.y, rot: to.rot })
         setPhase('floor')
+        playSfx('bookDrop', { pan: to.x >= from.x ? 0.25 : -0.25 })
       }
     }
     rafRef.current = requestAnimationFrame(step)

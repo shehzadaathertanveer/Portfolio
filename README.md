@@ -147,7 +147,10 @@ The repo is wired for a static **GitHub Pages** frontend talking to a **Render**
 | PATCH  | `/api/contact/:id/read`   | Admin  | Mark a message as read                                 |
 | DELETE | `/api/contact/:id`        | Admin  | Delete a message                                       |
 | POST   | `/api/visits`             | Public | Track a visit (visitorId, path, referrer)              |
-| GET    | `/api/visits/stats`       | Admin  | Total/unique/today visits + last 7 days                |
+| POST   | `/api/visits/heartbeat`   | Public | Refresh live presence (visitorId, path)                |
+| GET    | `/api/visits/stats`       | Admin  | Total/unique/today/online visits + last 7 days         |
+| GET    | `/api/visits/visitors`    | Admin  | Visitor directory with IP, device details and visits    |
+| GET    | `/api/visits/live`        | Admin  | Visitors active in the last 2 minutes                  |
 | GET    | `/api/settings`           | Public | Site settings (`catName`, `socials`)                   |
 | PUT    | `/api/settings`           | Admin  | Rename the cat and update social links                 |
 | POST   | `/api/uploads/images`     | Admin  | Upload up to 12 project images to Cloudinary           |
@@ -189,5 +192,7 @@ Responses follow `{ statusCode, success, message, data }`; errors return `{ succ
 
 ### Visitor & feed tracking
 
-- On first load per browser session, the frontend posts to `POST /api/visits` with an anonymous `visitorId` stored in `localStorage` (`sa_visitor_id`). Fire-and-forget — analytics never block the UI.
+- On first load per browser session, the frontend posts to `POST /api/visits` with an anonymous `visitorId` stored in `localStorage` (`sa_visitor_id`). Fire-and-forget - analytics never block the UI.
+- While the tab is open, a lightweight heartbeat posts to `POST /api/visits/heartbeat` every 30 seconds (and when returning to the tab) so the studio can show who is **online now**. Live presence is counted over a 2-minute window.
 - Feeding Luna posts `{ visitorId }` to `POST /api/feeds` once she eats the dropped treat. The studio's **Luna** tab shows total feeds, unique feeders, today's feeds and a 7-day chart alongside the existing visitor insights.
+- On the main page, project covers are warmed first and then the rest of each gallery in the browser cache using the same optimized Cloudinary `srcset` candidates the gallery renders, so opening the wall or lightbox is near-instant. Slow/save-data connections skip the background gallery prefetch.

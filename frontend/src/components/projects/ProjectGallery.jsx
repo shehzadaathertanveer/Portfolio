@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { cloudinarySrcSet, getProjectImages, optimizeCloudinary } from '../../utils/images'
+import { getProjectImages, projectGalleryImage } from '../../utils/images'
 import ProjectArtwork from './ProjectArtwork'
 
 const SWIPE_THRESHOLD = 42
@@ -105,9 +105,7 @@ const ProjectGallery = ({
             aria-hidden={i !== active}
           >
             <img
-              src={optimizeCloudinary(src, 960)}
-              srcSet={cloudinarySrcSet(src, [640, 960, 1400, 1920])}
-              sizes="(min-width: 700px) 640px, 86vw"
+              {...projectGalleryImage(src)}
               alt=""
               loading={i === 0 || i === active ? 'eager' : 'lazy'}
               fetchPriority={i === active ? 'high' : 'auto'}

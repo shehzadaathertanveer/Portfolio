@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { playSfx } from '../../utils/sound'
 import GlitchChaos from './GlitchChaos'
 
 // Fits exactly inside the 2000ms CHAOS phase.
@@ -8,13 +9,6 @@ const WHITE_HANDOFF_MS = 200
 const CLOSING_BLOOM_MS = 280
 const GRAVITY = 420
 const MAX_PARTICLES = 75
-const GLASS = [
-  '214, 236, 255',
-  '178, 214, 255',
-  '240, 248, 255',
-  '206, 198, 255',
-  '255, 226, 234',
-]
 
 // Electric purple / red / green plus hot white and a little antique gold.
 const NEON = ['255, 45, 85', '57, 255, 136', '180, 92, 255', '255, 255, 255', '255, 209, 102', '92, 225, 230']
@@ -35,60 +29,6 @@ const clamp = (value, min, max) => Math.min(Math.max(value, min), max)
 const beatRand = (seed) => {
   const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453
   return x - Math.floor(x)
-}
-
-const buildShards = (ix, iy, width, height) => {
-  const maxR = Math.max(
-    Math.hypot(ix, iy),
-    Math.hypot(width - ix, iy),
-    Math.hypot(ix, height - iy),
-    Math.hypot(width - ix, height - iy),
-  )
-  const ringFactors = [0.085, 0.3, 0.62, 1.05]
-  const rayCount = 24
-  const angles = Array.from(
-    { length: rayCount },
-    (_, i) => (i / rayCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.2,
-  )
-
-  const vertices = ringFactors.map((factor, ring) =>
-    angles.map((angle) => {
-      const jitter = ring === 0 ? 1 : 0.84 + Math.random() * 0.32
-      const radius = maxR * factor * jitter
-      return { x: ix + Math.cos(angle) * radius, y: iy + Math.sin(angle) * radius }
-    }),
-  )
-
-  const shards = []
-  for (let ring = 0; ring < ringFactors.length - 1; ring += 1) {
-    for (let i = 0; i < rayCount; i += 1) {
-      const j = (i + 1) % rayCount
-      const points = [
-        vertices[ring][i],
-        vertices[ring + 1][i],
-        vertices[ring + 1][j],
-        vertices[ring][j],
-      ]
-      const cx = points.reduce((sum, p) => sum + p.x, 0) / points.length
-      const cy = points.reduce((sum, p) => sum + p.y, 0) / points.length
-      const dx = cx - ix
-      const dy = cy - iy
-      const dist = Math.hypot(dx, dy) || 1
-      const speed = 190 + (ring + 1) * 230 + Math.random() * 230
-
-      shards.push({
-        points,
-        cx,
-        cy,
-        vx: (dx / dist) * speed + (Math.random() - 0.5) * 140,
-        vy: (dy / dist) * speed + (Math.random() - 0.5) * 140 - 70,
-        rot: (Math.random() - 0.5) * 5.2,
-        tint: GLASS[Math.floor(Math.random() * GLASS.length)],
-        delay: Math.random() * 0.06,
-      })
-    }
-  }
-  return shards
 }
 
 const spawnBurst = (ix, iy) => {
@@ -225,21 +165,15 @@ const ShatterCanvas = () => {
     const ix = clamp(raw.x, width * 0.1, width * 0.9)
     const iy = clamp(raw.y, height * 0.1, height * 0.9)
 
-    const shards = buildShards(ix, iy, width, height)
     const lasers = buildLasers(width, height, ix, iy)
     let particles = null
     let rafId = 0
     let lastNow = performance.now()
     const start = lastNow
 
-    const drawShardPath = (points) => {
-      ctx.beginPath()
-      points.forEach((point, index) => {
-        if (index === 0) ctx.moveTo(point.x, point.y)
-        else ctx.lineTo(point.x, point.y)
-      })
-      ctx.closePath()
-    }
+    // The pane already shattered once during the attack (WindowBreak). This
+    // phase is the glitch meltdown only — it must never replay the break.
+    playSfx('chaos')
 
     const render = (now) => {
       const dt = Math.min((now - lastNow) / 1000, 0.05)
@@ -249,8 +183,6 @@ const ShatterCanvas = () => {
       ctx.clearRect(0, 0, width, height)
 
       const e = Math.max(0, elapsed - BURST_AT)
-      const t = e / 1000
-      const fade = Math.max(0, 1 - Math.min(1, e / (TOTAL - CLOSING_BLOOM_MS)) ** 2.4)
       const closing = Math.max(0, (elapsed - (TOTAL - CLOSING_BLOOM_MS)) / CLOSING_BLOOM_MS)
       const screenFade = 1 - closing * closing
 
@@ -275,35 +207,6 @@ const ShatterCanvas = () => {
 
       // sweeping laser beams
       for (const laser of lasers) drawLaser(ctx, laser, e, screenFade)
-
-      // ------- flying glass shards -------
-      for (const shard of shards) {
-        const st = Math.max(0, t - shard.delay)
-        if (st <= 0) continue
-        const ox = shard.vx * st
-        const oy = shard.vy * st + GRAVITY * st * st
-        ctx.save()
-        ctx.translate(shard.cx + ox, shard.cy + oy)
-        ctx.rotate(shard.rot * st)
-        ctx.translate(-shard.cx, -shard.cy)
-        drawShardPath(shard.points)
-        ctx.fillStyle = `rgba(${shard.tint}, ${(0.35 * fade).toFixed(3)})`
-        ctx.fill()
-        ctx.strokeStyle = `rgba(${shard.tint}, ${(0.68 * fade).toFixed(3)})`
-        ctx.lineWidth = 1.1
-        ctx.stroke()
-        ctx.restore()
-      }
-
-      // one clean shockwave ring
-      if (t < 0.55) {
-        const ringAlpha = Math.max(0, 1 - t / 0.55)
-        ctx.beginPath()
-        ctx.arc(ix, iy, 26 + t * 720, 0, Math.PI * 2)
-        ctx.strokeStyle = `rgba(214, 234, 255, ${(0.4 * ringAlpha).toFixed(3)})`
-        ctx.lineWidth = 2.4
-        ctx.stroke()
-      }
 
       // dark tear bars for extra corruption
       if (beatRand(world * 2.3) > 0.62) {

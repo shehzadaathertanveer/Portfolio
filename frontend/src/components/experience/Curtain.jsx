@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useId, useRef } from 'react'
+import { playSfx } from '../../utils/sound'
 
 const VIEW_W = 200
 const VIEW_H = 640
@@ -373,6 +374,9 @@ const Curtain = ({ side, onCoverage }) => {
       window.removeEventListener('pointerup', onUp)
       window.removeEventListener('pointercancel', onUp)
       reportCoverage(true)
+      if (Math.abs(s.p - s.startP) > 0.06) {
+        playSfx('curtainSwish', { pan: side === 'left' ? -0.3 : 0.3 })
+      }
       if (!s.reduced) kick()
     }
     window.addEventListener('pointermove', onMove)

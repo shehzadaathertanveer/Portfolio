@@ -8,6 +8,7 @@ import WindowBreak from '../components/experience/WindowBreak'
 import WorldFlip from '../components/experience/WorldFlip'
 import Footer from '../components/layout/Footer'
 import Navbar from '../components/layout/Navbar'
+import SoundToggle from '../components/layout/SoundToggle'
 import IntroHero from '../components/sections/IntroHero'
 import AboutJourney from '../components/sections/AboutJourney'
 import SkillsToolkit from '../components/sections/SkillsToolkit'
@@ -18,6 +19,7 @@ import { useCat } from '../context/CatContext'
 import { PHASE, useIntroSequence } from '../hooks/useIntroSequence'
 import { useProjects } from '../hooks/useProjects'
 import { useVisitTracker } from '../hooks/useVisitTracker'
+import { warmProjectImages } from '../utils/imageCache'
 
 const ROOM_PHASES = [
   PHASE.INTRO,
@@ -39,6 +41,13 @@ const Experience = () => {
     () => projects.filter((project) => project.featured).slice(0, 4),
     [projects],
   )
+
+  // Warm project covers first, then the gallery shots, in the browser cache so
+  // the wall and lightbox open instantly (also feeds the intro world flips).
+  useEffect(() => {
+    if (projects.length === 0) return undefined
+    return warmProjectImages(projects)
+  }, [projects])
 
   const handleReplay = useCallback(() => {
     window.scrollTo({ top: 0, behavior: 'instant' })
@@ -126,6 +135,7 @@ const Experience = () => {
   return (
     <>
       <GlassCursor />
+      <SoundToggle />
 
       {siteVisible && (
         <div id="top" className="relative min-h-dvh bg-ink" aria-hidden={!revealed}>

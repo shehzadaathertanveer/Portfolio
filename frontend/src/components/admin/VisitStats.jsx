@@ -3,10 +3,13 @@ import { visitService } from '../../services/visitService'
 import Loader from '../common/Loader'
 
 const STAT_CARDS = [
+  { key: 'onlineVisitors', label: 'Online now', hint: 'Active in the last 2 min', live: true },
   { key: 'totalVisits', label: 'Total visits', hint: 'All time' },
   { key: 'uniqueVisitors', label: 'Unique visitors', hint: 'Distinct browsers' },
   { key: 'todayVisits', label: 'Today', hint: 'Since midnight' },
 ]
+
+const LIVE_POLL_MS = 20 * 1000
 
 const formatDateTime = (value) => {
   if (!value) return '—'
@@ -19,6 +22,16 @@ const formatDateTime = (value) => {
     hour: '2-digit',
     minute: '2-digit',
   })
+}
+
+const formatAgo = (value) => {
+  if (!value) return 'just now'
+  const time = new Date(value).getTime()
+  if (!Number.isFinite(time)) return 'just now'
+  const seconds = Math.max(0, Math.round((Date.now() - time) / 1000))
+  if (seconds < 45) return 'just now'
+  if (seconds < 90) return '1 min ago'
+  return `${Math.round(seconds / 60)} min ago`
 }
 
 const DEVICE_MARK = {
@@ -42,6 +55,8 @@ const VisitStats = ({ onUnauthorized }) => {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [reloadKey, setReloadKey] = useState(0)
+
+  const [live, setLive] = useState(null)
 
   const [visitorsOpen, setVisitorsOpen] = useState(false)
   const [visitors, setVisitors] = useState(null)
@@ -112,6 +127,35 @@ const VisitStats = ({ onUnauthorized }) => {
     }
   }, [visitorsOpen, reloadKey, onUnauthorized])
 
+  // Live presence: poll while the studio is visible and refresh right away
+  // when the tab returns from the background.
+  useEffect(() => {
+    let cancelled = false
+
+    const loadLive = async () => {
+      if (document.visibilityState === 'hidden') return
+      try {
+        const response = await visitService.getLive()
+        if (!cancelled) setLive(response.data)
+      } catch (err) {
+        if (!cancelled && err.status === 401) onUnauthorized()
+      }
+    }
+
+    loadLive()
+    const timer = window.setInterval(loadLive, LIVE_POLL_MS)
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') loadLive()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [reloadKey, onUnauthorized])
+
   const refresh = () => {
     setLoading(true)
     setError(null)
@@ -135,6 +179,9 @@ const VisitStats = ({ onUnauthorized }) => {
   const days = stats?.last7Days ?? []
   const maxVisits = Math.max(1, ...days.map((day) => day.visits))
   const visitorList = visitors?.visitors ?? []
+  const liveList = live?.visitors ?? []
+  const onlineCount = live?.online ?? stats?.onlineVisitors ?? 0
+  const onlineIds = new Set(liveList.map((visitor) => visitor.id))
 
   return (
     <section className="rounded-2xl border border-white/[0.08] bg-ink-card/70 p-5 backdrop-blur-sm sm:p-6">
@@ -180,23 +227,32 @@ const VisitStats = ({ onUnauthorized }) => {
 
       {stats && (
         <div className="grid gap-4 lg:grid-cols-[1fr_1.15fr]">
-          <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-1">
-            {STAT_CARDS.map((card) => (
-              <div
-                key={card.key}
-                className="rounded-2xl border border-white/[0.07] bg-ink/60 px-4 py-3.5"
-              >
-                <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-mist/70">
-                  {card.label}
-                </p>
-                <div className="mt-1 flex items-baseline gap-2">
-                  <span className="font-serif text-3xl leading-none text-gold-light">
-                    {stats[card.key] ?? 0}
-                  </span>
-                  <span className="text-[11px] text-mist/70">{card.hint}</span>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
+            {STAT_CARDS.map((card) => {
+              const value = card.live ? onlineCount : (stats[card.key] ?? 0)
+              return (
+                <div
+                  key={card.key}
+                  className="rounded-2xl border border-white/[0.07] bg-ink/60 px-4 py-3.5"
+                >
+                  <p className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.22em] text-mist/70">
+                    {card.live && (
+                      <span className="relative flex h-2 w-2" aria-hidden="true">
+                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
+                        <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+                      </span>
+                    )}
+                    {card.label}
+                  </p>
+                  <div className="mt-1 flex items-baseline gap-2">
+                    <span className="font-serif text-3xl leading-none text-gold-light">
+                      {value}
+                    </span>
+                    <span className="text-[11px] text-mist/70">{card.hint}</span>
+                  </div>
                 </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
 
           <div className="rounded-2xl border border-white/[0.07] bg-ink/60 p-4 sm:p-5">
@@ -241,6 +297,57 @@ const VisitStats = ({ onUnauthorized }) => {
           </div>
         </div>
       )}
+
+      <div className="mt-4 overflow-hidden rounded-2xl border border-white/[0.07] bg-ink/60">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-4 py-3.5 sm:px-5">
+          <div className="flex items-center gap-2.5">
+            <span className="relative flex h-2.5 w-2.5" aria-hidden="true">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
+              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400" />
+            </span>
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-mist/70">
+                Live now
+              </p>
+              <p className="mt-0.5 text-sm text-parchment">
+                {onlineCount === 0
+                  ? 'No one is browsing the portfolio right now.'
+                  : `${onlineCount} ${onlineCount === 1 ? 'viewer is' : 'viewers are'} on the site right now.`}
+              </p>
+            </div>
+          </div>
+          <span className="text-[10px] uppercase tracking-[0.16em] text-mist/55">
+            refreshes every {Math.round(LIVE_POLL_MS / 1000)}s
+          </span>
+        </div>
+
+        {liveList.length > 0 && (
+          <ul className="divide-y divide-white/[0.06]">
+            {liveList.map((viewer) => (
+              <li
+                key={viewer.id}
+                className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-[11px] sm:px-5"
+              >
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-emerald-300/25 bg-emerald-400/10 text-[8px] font-semibold uppercase tracking-wide text-emerald-200">
+                  {DEVICE_MARK[viewer.device] ?? '??'}
+                </span>
+                <span className="font-mono text-parchment">
+                  {viewer.ip || 'Anonymous visitor'}
+                </span>
+                <span className="text-mist/75">
+                  {viewer.browser} on {viewer.os} · {viewer.device}
+                </span>
+                <span className="rounded-md border border-white/10 bg-white/[0.03] px-1.5 py-0.5 font-mono text-[10px] text-mist">
+                  {viewer.path}
+                </span>
+                <span className="ml-auto whitespace-nowrap text-emerald-200/90">
+                  Active {formatAgo(viewer.lastSeenAt)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
 
       {visitorsOpen && (
         <div
@@ -290,6 +397,7 @@ const VisitStats = ({ onUnauthorized }) => {
             <ul className="divide-y divide-white/[0.06]">
               {visitorList.map((visitor) => {
                 const isOpen = selectedId === visitor.id
+                const isOnline = visitor.online || onlineIds.has(visitor.id)
                 return (
                   <li key={visitor.id}>
                     <button
@@ -306,6 +414,12 @@ const VisitStats = ({ onUnauthorized }) => {
                           <span className="font-mono text-sm font-medium text-parchment">
                             {visitor.ip || 'IP not recorded'}
                           </span>
+                          {isOnline && (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300/30 bg-emerald-400/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-emerald-200">
+                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+                              Online
+                            </span>
+                          )}
                           {visitor.returning && (
                             <span className="rounded-full border border-gold/30 bg-gold/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-gold-light">
                               Returning
@@ -319,7 +433,7 @@ const VisitStats = ({ onUnauthorized }) => {
                         </span>
                         <span className="mt-0.5 block truncate text-[11px] text-mist/80">
                           {visitor.browser} on {visitor.os} · {visitor.device} · Last seen{' '}
-                          {formatDateTime(visitor.lastVisit)}
+                          {formatDateTime(visitor.lastSeenAt || visitor.lastVisit)}
                         </span>
                       </span>
                       <span className="shrink-0 text-right">
@@ -372,7 +486,9 @@ const VisitStats = ({ onUnauthorized }) => {
                           <Detail label="Browser">{visitor.browser}</Detail>
                           <Detail label="Operating system">{visitor.os}</Detail>
                           <Detail label="First seen">{formatDateTime(visitor.firstVisit)}</Detail>
-                          <Detail label="Last seen">{formatDateTime(visitor.lastVisit)}</Detail>
+                          <Detail label="Last seen">
+                            {formatDateTime(visitor.lastSeenAt || visitor.lastVisit)}
+                          </Detail>
                           <Detail label="Last page">
                             <span className="break-all font-mono text-[11px]">
                               {visitor.lastPath}
