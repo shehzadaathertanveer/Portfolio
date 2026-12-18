@@ -21,6 +21,20 @@ const visitSchema = new mongoose.Schema(
       maxlength: 500,
       default: '',
     },
+    // Captured server-side so the studio owner can tell visitors apart even
+    // when the same browser storage is cleared or a connection is shared.
+    ip: {
+      type: String,
+      trim: true,
+      maxlength: 64,
+      default: '',
+    },
+    userAgent: {
+      type: String,
+      trim: true,
+      maxlength: 400,
+      default: '',
+    },
   },
   {
     timestamps: { createdAt: true, updatedAt: false },

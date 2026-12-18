@@ -14,5 +14,6 @@ const visitSchema = {
 
 router.post('/', validate(visitSchema), asyncHandler(visitController.trackVisit))
 router.get('/stats', protect, asyncHandler(visitController.getVisitStats))
+router.get('/visitors', protect, asyncHandler(visitController.getVisitVisitors))
 
 export default router
