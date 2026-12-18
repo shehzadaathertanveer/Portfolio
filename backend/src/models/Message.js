@@ -33,6 +33,20 @@ const messageSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    // Background email delivery result for the new-message notification.
+    emailStatus: {
+      type: String,
+      enum: ['pending', 'sent', 'skipped', 'failed'],
+      default: 'pending',
+    },
+    emailProvider: {
+      type: String,
+      default: '',
+    },
+    emailError: {
+      type: String,
+      default: '',
+    },
   },
   {
     timestamps: true,

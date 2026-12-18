@@ -14,6 +14,7 @@ const visitSchema = {
 
 router.post('/', validate(visitSchema), asyncHandler(visitController.trackVisit))
 router.post('/heartbeat', validate(visitSchema), asyncHandler(visitController.heartbeatVisit))
+router.delete('/', protect, asyncHandler(visitController.resetVisitHistory))
 router.get('/stats', protect, asyncHandler(visitController.getVisitStats))
 router.get('/visitors', protect, asyncHandler(visitController.getVisitVisitors))
 router.get('/live', protect, asyncHandler(visitController.getVisitLive))

@@ -48,6 +48,11 @@ export const env = {
     user: (process.env.SMTP_MAIL ?? '').trim(),
     pass: (process.env.SMTP_PASSWORD ?? '').trim(),
   },
+  // HTTPS mail APIs. Render's free instances block outbound SMTP ports, so
+  // these are used first when present and SMTP becomes a local fallback.
+  resendApiKey: (process.env.RESEND_API_KEY ?? '').trim(),
+  brevoApiKey: (process.env.BREVO_API_KEY ?? '').trim(),
+  mailFrom: (process.env.MAIL_FROM ?? '').trim(),
 }
 
 export const isCloudinaryConfigured = Boolean(
@@ -71,9 +76,9 @@ if (env.isProduction) {
   if (env.adminPassword.length < 8) {
     throw new Error('ADMIN_PASSWORD must be at least 8 characters in production')
   }
-  if (!isSmtpConfigured) {
+  if (!isSmtpConfigured && !env.resendApiKey && !env.brevoApiKey) {
     console.warn(
-      '[env] SMTP is not configured — contact notifications and password resets will not be sent.',
+      '[env] No email provider is configured — contact notifications and password resets will not be sent. Set RESEND_API_KEY, BREVO_API_KEY or SMTP credentials.',
     )
   }
   if (!isCloudinaryConfigured) {

@@ -84,6 +84,9 @@ const countDistinctVisitors = async (match) => {
 export const visitService = {
   create: (payload) => Visit.create(payload),
 
+  // Permanently wipes every tracked visit / presence record for a clean slate.
+  clearAll: () => Visit.deleteMany({}),
+
   heartbeat: async ({ visitorId = 'anonymous', path = '/', ip = '', userAgent = '' }) => {
     const now = new Date()
     // Anonymous browsers cannot be told apart by storage, so pin them to the

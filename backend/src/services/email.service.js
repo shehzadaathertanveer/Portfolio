@@ -14,9 +14,194 @@ const getTransporter = () => {
         user: env.smtp.user,
         pass: env.smtp.pass,
       },
+      // Never let an unreachable SMTP port hang a request or a background job.
+      connectionTimeout: 7000,
+      greetingTimeout: 7000,
+      socketTimeout: 12000,
+      dnsTimeout: 5000,
     })
   }
   return transporter
+}
+
+const fetchWithTimeout = async (url, options, timeoutMs) => {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    return await fetch(url, { ...options, signal: controller.signal })
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+const readProviderError = async (response) => {
+  let detail = ''
+  try {
+    const body = await response.text()
+    try {
+      const parsed = JSON.parse(body)
+      detail = parsed.message || parsed.error || parsed.error?.message || body
+    } catch {
+      detail = body
+    }
+  } catch {
+    /* ignore body read failure */
+  }
+  return `${response.status} ${String(detail).slice(0, 180)}`.trim()
+}
+
+const senderAddress = () => {
+  if (env.mailFrom) {
+    const match = env.mailFrom.match(/<([^>]+)>/)
+    return (match ? match[1] : env.mailFrom).trim()
+  }
+  if (env.smtp.user) return env.smtp.user
+  return 'onboarding@resend.dev'
+}
+
+const senderHeader = (address = env.mailFrom || env.smtp.user || 'onboarding@resend.dev') => {
+  if (address.includes('<')) return address
+  return `Shehzada Ather Portfolio <${address}>`
+}
+
+const deliverViaResend = async ({ to, replyTo, subject, text, html }) => {
+  const response = await fetchWithTimeout(
+    'https://api.resend.com/emails',
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${env.resendApiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        // Without a verified custom domain, Resend accepts its onboarding
+        // sender for messages addressed to the account owner.
+        from: env.mailFrom ? senderHeader() : 'Shehzada Ather Portfolio <onboarding@resend.dev>',
+        to: [to],
+        reply_to: replyTo,
+        subject,
+        text,
+        html,
+      }),
+    },
+    9000,
+  )
+  if (!response.ok) throw new Error(`Resend failed: ${await readProviderError(response)}`)
+  return { provider: 'resend' }
+}
+
+const deliverViaBrevo = async ({ to, replyToName, replyToEmail, subject, text, html }) => {
+  // Brevo requires a verified sender address, so MAIL_FROM (or the legacy
+  // SMTP_MAIL Gmail address) must be set rather than an onboarding default.
+  const senderEmail = env.mailFrom ? senderAddress() : env.smtp.user
+  if (!senderEmail) {
+    throw new Error('Brevo requires MAIL_FROM to be set to a verified sender address')
+  }
+  const response = await fetchWithTimeout(
+    'https://api.brevo.com/v3/smtp/email',
+    {
+      method: 'POST',
+      headers: {
+        'api-key': env.brevoApiKey,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        sender: { name: 'Shehzada Ather Portfolio', email: senderEmail },
+        to: [{ email: to }],
+        replyTo: { name: replyToName || 'Portfolio visitor', email: replyToEmail || to },
+        subject,
+        htmlContent: html,
+        textContent: text,
+      }),
+    },
+    9000,
+  )
+  if (!response.ok) throw new Error(`Brevo failed: ${await readProviderError(response)}`)
+  return { provider: 'brevo' }
+}
+
+// Last-resort HTTPS relay that needs no account. FormSubmit may first send an
+// activation email to the owner; once activated it forwards every message.
+const deliverViaFormSubmit = async ({ to, name, email, subject, text }) => {
+  const response = await fetchWithTimeout(
+    `https://formsubmit.co/ajax/${encodeURIComponent(to)}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({
+        name,
+        email,
+        message: text,
+        _subject: subject,
+        _template: 'box',
+        _captcha: 'false',
+      }),
+    },
+    12000,
+  )
+  if (!response.ok) throw new Error(`FormSubmit failed: ${await readProviderError(response)}`)
+  const data = await response.json().catch(() => ({}))
+  if (String(data.success).toLowerCase() === 'false') {
+    throw new Error(`FormSubmit failed: ${String(data.message || 'rejected').slice(0, 160)}`)
+  }
+  return { provider: 'formsubmit' }
+}
+
+const deliverViaSmtp = async ({ to, replyTo, subject, text, html }) => {
+  const mailer = getTransporter()
+  if (!mailer) throw new Error('SMTP is not configured')
+  await mailer.sendMail({
+    from: senderHeader(),
+    to,
+    replyTo,
+    subject,
+    text,
+    html,
+  })
+  return { provider: 'smtp' }
+}
+
+// Try HTTPS providers first (work on Render), then local SMTP, then the
+// keyless FormSubmit relay as a final background fallback.
+const deliverMail = async (payload) => {
+  const errors = []
+  if (env.resendApiKey) {
+    try {
+      return await deliverViaResend(payload)
+    } catch (error) {
+      errors.push(error)
+      console.error('[email] Resend delivery failed:', error.message)
+    }
+  }
+  if (env.brevoApiKey) {
+    try {
+      return await deliverViaBrevo(payload)
+    } catch (error) {
+      errors.push(error)
+      console.error('[email] Brevo delivery failed:', error.message)
+    }
+  }
+  if (isSmtpConfigured) {
+    try {
+      return await deliverViaSmtp(payload)
+    } catch (error) {
+      errors.push(error)
+      console.error('[email] SMTP delivery failed:', error.message)
+    }
+  }
+  if (payload.formSubmit) {
+    try {
+      return await deliverViaFormSubmit(payload.formSubmit)
+    } catch (error) {
+      errors.push(error)
+      console.error('[email] HTTPS fallback delivery failed:', error.message)
+    }
+  }
+  if (errors.length === 0) {
+    console.warn('[email] No email provider is configured; message skipped.')
+    return { skipped: true, provider: '' }
+  }
+  throw errors[errors.length - 1]
 }
 
 const escapeHtml = (value = '') =>
@@ -70,12 +255,6 @@ const button = (href, label) =>
   `<a href="${escapeHtml(href)}" style="display:inline-block;padding:13px 22px;border-radius:10px;background:#c8a96a;color:#070b14;font-size:13px;font-weight:700;letter-spacing:0.4px;text-decoration:none;">${escapeHtml(label)}</a>`
 
 export const sendContactNotification = async (message) => {
-  const mailer = getTransporter()
-  if (!mailer) {
-    console.warn('[email] SMTP is not configured; contact notification skipped.')
-    return { skipped: true }
-  }
-
   const name = cleanHeader(message.name)
   const email = cleanHeader(message.email)
   const subject = cleanHeader(message.subject) || 'No subject'
@@ -125,22 +304,26 @@ export const sendContactNotification = async (message) => {
     `Open the admin panel: ${adminUrl}`,
   ].join('\n')
 
-  return mailer.sendMail({
-    from: `"Shehzada Ather Portfolio" <${env.smtp.user}>`,
+  const subjectLine = `Portfolio message from ${name}: ${subject}`
+  return deliverMail({
     to: env.contactEmail,
     replyTo: `"${name}" <${email}>`,
-    subject: `Portfolio message from ${name}: ${subject}`,
+    replyToName: name,
+    replyToEmail: email,
+    subject: subjectLine,
     text,
     html,
+    formSubmit: {
+      to: env.contactEmail,
+      name,
+      email,
+      subject: subjectLine,
+      text,
+    },
   })
 }
 
 export const sendPasswordResetEmail = async (resetUrl) => {
-  const mailer = getTransporter()
-  if (!mailer) {
-    throw new Error('Email service is not configured')
-  }
-
   const html = shell({
     preheader: 'Reset your studio password',
     eyebrow: 'Studio security',
@@ -164,11 +347,16 @@ export const sendPasswordResetEmail = async (resetUrl) => {
     `,
   })
 
-  return mailer.sendMail({
-    from: `"Shehzada Ather Portfolio" <${env.smtp.user}>`,
+  const text = `Reset your studio password (valid for 30 minutes, one use only):\n\n${resetUrl}\n\nIf you did not request this, you can ignore this email.`
+  const result = await deliverMail({
     to: env.contactEmail,
+    replyTo: env.contactEmail,
+    replyToName: 'Portfolio admin',
+    replyToEmail: env.contactEmail,
     subject: 'Reset your portfolio studio password',
-    text: `Reset your studio password (valid for 30 minutes, one use only):\n\n${resetUrl}\n\nIf you did not request this, you can ignore this email.`,
+    text,
     html,
   })
+  if (result?.skipped) throw new Error('Email service is not configured')
+  return result
 }

@@ -7,13 +7,22 @@ export const sendMessage = async (req, res) => {
   const { name, email, subject, message } = req.body
   const saved = await contactService.create({ name, email, subject, message })
 
-  // The message is already safely stored; an email hiccup should never fail
-  // the visitor's submission.
-  try {
-    await sendContactNotification(saved)
-  } catch (error) {
-    console.error('[contact] Failed to send notification email:', error.message)
-  }
+  // Respond as soon as the message is safely stored. Email delivery happens in
+  // the background with strict timeouts so a slow/blocked mail provider can
+  // never make the visitor wait or fail their submission.
+  void sendContactNotification(saved)
+    .then((result) => {
+      if (result?.skipped) {
+        return contactService.updateEmailStatus(saved._id, 'skipped', result.provider ?? '')
+      }
+      return contactService.updateEmailStatus(saved._id, 'sent', result?.provider ?? '')
+    })
+    .catch((error) => {
+      console.error('[contact] Failed to send notification email:', error.message)
+      return contactService
+        .updateEmailStatus(saved._id, 'failed', '', error.message)
+        .catch(() => {})
+    })
 
   res.status(201).json(new ApiResponse(201, saved, 'Message sent successfully'))
 }

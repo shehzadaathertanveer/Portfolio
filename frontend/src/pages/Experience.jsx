@@ -19,6 +19,7 @@ import { useCat } from '../context/CatContext'
 import { PHASE, useIntroSequence } from '../hooks/useIntroSequence'
 import { useProjects } from '../hooks/useProjects'
 import { useVisitTracker } from '../hooks/useVisitTracker'
+import { setThemePlaying } from '../utils/sound'
 import { warmProjectImages } from '../utils/imageCache'
 
 const ROOM_PHASES = [
@@ -58,6 +59,12 @@ const Experience = () => {
   const siteVisible = revealed
   const roomVisible = ROOM_PHASES.includes(phase)
   const sequencePlaying = phase !== PHASE.INTRO && phase !== PHASE.REVEAL
+
+  // The castle theme starts only when the visitor reaches the portfolio after
+  // Luna has opened the door, and stops again if they replay the story.
+  useEffect(() => {
+    setThemePlaying(revealed)
+  }, [revealed])
 
   useEffect(() => {
     if (revealed) return undefined

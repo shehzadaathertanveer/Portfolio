@@ -78,3 +78,16 @@ export const getVisitVisitors = async (_req, res) => {
   const visitors = await visitService.getVisitors()
   res.status(200).json(new ApiResponse(200, visitors, 'Visitors fetched'))
 }
+
+export const resetVisitHistory = async (_req, res) => {
+  const result = await visitService.clearAll()
+  res
+    .status(200)
+    .json(
+      new ApiResponse(
+        200,
+        { deleted: result?.deletedCount ?? 0 },
+        'Visitor history cleared',
+      ),
+    )
+}

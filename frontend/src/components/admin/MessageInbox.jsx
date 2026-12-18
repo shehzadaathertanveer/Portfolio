@@ -8,6 +8,25 @@ const dateFormatter = new Intl.DateTimeFormat(undefined, {
   timeStyle: 'short',
 })
 
+const EMAIL_BADGES = {
+  sent: {
+    label: 'Emailed',
+    className: 'border-emerald-300/25 bg-emerald-400/10 text-emerald-200',
+  },
+  pending: {
+    label: 'Emailing…',
+    className: 'border-amber-300/25 bg-amber-400/10 text-amber-200',
+  },
+  failed: {
+    label: 'Email failed',
+    className: 'border-red-400/25 bg-red-500/10 text-red-300',
+  },
+  skipped: {
+    label: 'Email not configured',
+    className: 'border-white/15 bg-white/[0.04] text-mist',
+  },
+}
+
 const MessageInbox = ({ onUnauthorized }) => {
   const [messages, setMessages] = useState([])
   const [loading, setLoading] = useState(true)
@@ -123,7 +142,15 @@ const MessageInbox = ({ onUnauthorized }) => {
 
       {!loading && !error && messages.length > 0 && (
         <ul className="space-y-3">
-          {messages.map((message) => (
+          {messages.map((message) => {
+            const emailBadge = EMAIL_BADGES[message.emailStatus]
+            const emailTitle =
+              message.emailStatus === 'failed'
+                ? message.emailError || 'The notification email could not be delivered.'
+                : message.emailStatus === 'sent'
+                  ? `Delivered${message.emailProvider ? ` via ${message.emailProvider}` : ''}`
+                  : undefined
+            return (
             <li
               key={message.id}
               className={`rounded-2xl border p-5 backdrop-blur-sm transition-colors ${
@@ -139,6 +166,14 @@ const MessageInbox = ({ onUnauthorized }) => {
                     {!message.read && (
                       <span className="rounded-full bg-gold px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-ink">
                         New
+                      </span>
+                    )}
+                    {emailBadge && (
+                      <span
+                        title={emailTitle}
+                        className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${emailBadge.className}`}
+                      >
+                        {emailBadge.label}
                       </span>
                     )}
                   </div>
@@ -180,7 +215,8 @@ const MessageInbox = ({ onUnauthorized }) => {
                 {message.message}
               </p>
             </li>
-          ))}
+            )
+          })}
         </ul>
       )}
     </section>

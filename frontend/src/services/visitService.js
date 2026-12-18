@@ -6,4 +6,5 @@ export const visitService = {
   getStats: () => axiosClient.get('/visits/stats'),
   getVisitors: () => axiosClient.get('/visits/visitors'),
   getLive: () => axiosClient.get('/visits/live'),
+  clearAll: () => axiosClient.delete('/visits'),
 }

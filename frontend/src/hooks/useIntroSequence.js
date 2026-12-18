@@ -14,11 +14,35 @@ export const PHASE = {
   REVEAL: 'reveal',
 }
 
-// The meltdown flips between the intro world and the projects world, five
-// fast cycles before a final bright flash hands off to the haunted hallway.
-export const WORLD_STEPS = [230, 230, 190, 190, 160, 160, 130, 130, 110, 110, 520]
-export const WORLD_CYCLES = 5
+// The meltdown snaps between the intro snapshot and one dedicated snapshot
+// per starred project, then rips through them twice at an accelerating pace.
+// The final entry is the bright hold that hands off to the haunted hallway.
+export const WORLD_SLOTS = 4
+export const WORLD_CYCLES = 2
+export const WORLD_STEPS = [150, 150, 135, 135, 120, 120, 105, 105, 92, 92, 80, 80, 70, 70, 520]
 export const WORLD_TOTAL_MS = WORLD_STEPS.reduce((sum, step) => sum + step, 0)
+
+// One plan entry per timed step except the final exit flash. Built from the
+// actual number of starred projects so every flash spotlights real work (no
+// empty/duplicate "Nº 04/03" slots when fewer than four are starred).
+export const buildWorldFlashPlan = (projectCount = 0) => {
+  const target = Math.max(1, WORLD_STEPS.length - 1)
+  const count = Math.max(1, Math.min(WORLD_SLOTS, projectCount || 1))
+  const plan = []
+  for (let i = 0; i < count && plan.length < target; i += 1) {
+    plan.push('intro', i)
+  }
+  if (plan.length < target && plan[plan.length - 1] !== 'intro') {
+    plan.push('intro')
+  }
+  let next = 0
+  while (plan.length < target - 1) {
+    plan.push(next % count)
+    next += 1
+  }
+  while (plan.length < target) plan.push('intro')
+  return plan
+}
 
 const NEXT_PHASE = {
   [PHASE.STIR]: PHASE.STRETCH,
@@ -33,7 +57,7 @@ const NEXT_PHASE = {
 // Deliberate, well-defined wake-up & spooky hallway story (skippable anytime):
 // stir (2.6s) -> stretch + yawn (4.2s) -> look at screen (2.4s) -> claws out (2.2s)
 // -> window punch & shatter (2.6s) -> chaos (2s) -> world flips + bright flash
-// (~1.8s) -> slow spooky East Wing corridor (19.2s) -> castle portfolio reveal.
+// (~2s) -> slow spooky East Wing corridor (19.2s) -> castle portfolio reveal.
 export const PHASE_DURATIONS = {
   [PHASE.STIR]: 2600,
   [PHASE.STRETCH]: 4200,
