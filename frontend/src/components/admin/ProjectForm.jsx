@@ -1,8 +1,5 @@
 import { useRef, useState } from 'react'
-import {
-  MAX_PROJECT_IMAGES,
-  uploadImagesToCloudinary,
-} from '../../utils/cloudinary'
+import { MAX_PROJECT_IMAGES, uploadImagesToCloudinary } from '../../utils/cloudinary'
 import { optimizeCloudinary } from '../../utils/images'
 
 const toFormState = (project) => ({
@@ -36,6 +33,11 @@ const Field = ({ label, htmlFor, hint, className = '', children }) => (
   </div>
 )
 
+const uploadButtonClass = (disabled) =>
+  `inline-flex cursor-pointer items-center rounded-lg border border-gold/40 px-4 py-2 text-xs font-semibold text-gold-light transition-colors hover:border-gold hover:bg-gold/[0.06] ${
+    disabled ? 'pointer-events-none opacity-50' : ''
+  }`
+
 const ProjectForm = ({
   initialValues,
   saving,
@@ -46,9 +48,10 @@ const ProjectForm = ({
   starLimit = 4,
 }) => {
   const [form, setForm] = useState(() => toFormState(initialValues))
-  const [uploading, setUploading] = useState(false)
+  const [uploading, setUploading] = useState(null)
   const [uploadProgress, setUploadProgress] = useState(0)
   const [uploadError, setUploadError] = useState(null)
+  const coverRef = useRef(null)
   const fileRef = useRef(null)
   const isEditing = Boolean(initialValues?.id)
 
@@ -58,40 +61,69 @@ const ProjectForm = ({
   }
 
   const hasCover = form.imageUrl.trim().length > 0
-  const galleryCount = splitUrls(form.images).length
+  const galleryUrls = splitUrls(form.images)
+  const galleryCount = galleryUrls.length
   const totalImages = (hasCover ? 1 : 0) + galleryCount
   const galleryLimit = Math.max(0, MAX_PROJECT_IMAGES - (hasCover ? 1 : 0))
+  const busy = uploading !== null
 
-  const handleUpload = async (event) => {
-    const files = Array.from(event.target.files ?? [])
-    if (files.length === 0) return
+  const handleFiles = async (files, target) => {
+    const list = Array.from(files ?? []).filter(Boolean)
+    if (list.length === 0) return
     setUploadError(null)
-    const remaining = MAX_PROJECT_IMAGES - totalImages
-    if (remaining <= 0) {
-      setUploadError(
-        `This project already has the maximum of ${MAX_PROJECT_IMAGES} images. Remove one before uploading another.`,
-      )
-      if (fileRef.current) fileRef.current.value = ''
+
+    const nonImages = list.filter((file) => !String(file.type || '').startsWith('image/'))
+    if (nonImages.length > 0) {
+      setUploadError('Only image files can be uploaded.')
+      if (target === 'cover' && coverRef.current) coverRef.current.value = ''
+      if (target === 'gallery' && fileRef.current) fileRef.current.value = ''
       return
     }
-    const filesToUpload = files.slice(0, remaining)
-    const skipped = files.length - filesToUpload.length
-    setUploading(true)
+
+    if (target === 'cover') {
+      if (galleryCount >= MAX_PROJECT_IMAGES) {
+        setUploadError(
+          `This project already has the maximum of ${MAX_PROJECT_IMAGES} images. Remove a gallery image before adding a cover.`,
+        )
+        if (coverRef.current) coverRef.current.value = ''
+        return
+      }
+    } else {
+      const remaining = MAX_PROJECT_IMAGES - totalImages
+      if (remaining <= 0) {
+        setUploadError(
+          `This project already has the maximum of ${MAX_PROJECT_IMAGES} images. Remove one before uploading another.`,
+        )
+        if (fileRef.current) fileRef.current.value = ''
+        return
+      }
+    }
+
+    const filesToUpload =
+      target === 'cover' ? list.slice(0, 1) : list.slice(0, MAX_PROJECT_IMAGES - totalImages)
+    const skipped = list.length - filesToUpload.length
+
+    setUploading(target)
+    setUploadProgress(0)
     try {
       const urls = await uploadImagesToCloudinary(filesToUpload, setUploadProgress)
-      setForm((prev) => {
-        const gallery = splitUrls(prev.images)
-        const queue = [...urls]
-        let nextCover = prev.imageUrl.trim()
-        if (!nextCover && queue.length > 0) nextCover = queue.shift()
-        const limit = Math.max(0, MAX_PROJECT_IMAGES - (nextCover ? 1 : 0))
-        const nextGallery = [...gallery, ...queue].slice(0, limit)
-        return {
-          ...prev,
-          imageUrl: nextCover,
-          images: nextGallery.join('\n'),
-        }
-      })
+      if (target === 'cover') {
+        setForm((prev) => ({ ...prev, imageUrl: urls[0] ?? prev.imageUrl }))
+      } else {
+        setForm((prev) => {
+          const gallery = splitUrls(prev.images)
+          const queue = [...urls]
+          let nextCover = prev.imageUrl.trim()
+          if (!nextCover && queue.length > 0) nextCover = queue.shift()
+          const limit = Math.max(0, MAX_PROJECT_IMAGES - (nextCover ? 1 : 0))
+          const nextGallery = [...gallery, ...queue].slice(0, limit)
+          return {
+            ...prev,
+            imageUrl: nextCover,
+            images: nextGallery.join('\n'),
+          }
+        })
+      }
       if (skipped > 0) {
         setUploadError(
           `Uploaded ${filesToUpload.length} image${filesToUpload.length === 1 ? '' : 's'}; ${skipped} skipped because a project can hold up to ${MAX_PROJECT_IMAGES} images.`,
@@ -100,10 +132,25 @@ const ProjectForm = ({
     } catch (err) {
       setUploadError(err.message)
     } finally {
-      setUploading(false)
+      setUploading(null)
       setUploadProgress(0)
+      if (coverRef.current) coverRef.current.value = ''
       if (fileRef.current) fileRef.current.value = ''
     }
+  }
+
+  const removeCover = () => {
+    setUploadError(null)
+    setForm((prev) => ({ ...prev, imageUrl: '' }))
+  }
+
+  const removeGalleryImage = (removeIndex) => {
+    setUploadError(null)
+    setForm((prev) => {
+      const list = splitUrls(prev.images)
+      list.splice(removeIndex, 1)
+      return { ...prev, images: list.join('\n') }
+    })
   }
 
   const handleSubmit = (event) => {
@@ -197,82 +244,129 @@ const ProjectForm = ({
           />
         </Field>
 
-        <Field
-          label="Cover image URL"
-          htmlFor="pf-imageUrl"
-          hint="Only this cover image appears on the frame. Cloudinary URLs are optimized automatically."
-          className="sm:col-span-2"
-        >
-          <input
-            id="pf-imageUrl"
-            name="imageUrl"
-            type="url"
-            value={form.imageUrl}
-            onChange={handleChange}
-            placeholder="https://res.cloudinary.com/your-cloud/image/upload/..."
-            className="contact-input"
-          />
-          {form.imageUrl.trim().startsWith('http') && (
-            <span className="mt-2 block overflow-hidden rounded-lg border border-white/10 bg-ink">
+        <div className="sm:col-span-2">
+          <p className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.18em] text-mist">
+            Cover image
+          </p>
+          <p className="mb-2 text-xs text-mist/65">
+            Uploaded straight to Cloudinary — no links to paste. This cover is what hangs on the
+            project wall.
+          </p>
+          {hasCover ? (
+            <div className="flex flex-col gap-3 rounded-xl border border-gold/15 bg-ink/50 p-3 sm:flex-row sm:items-center">
               <img
-                src={optimizeCloudinary(form.imageUrl, 700)}
+                src={optimizeCloudinary(form.imageUrl, 480)}
                 alt="Cover preview"
-                className="aspect-[16/10] w-full object-cover"
+                loading="lazy"
+                decoding="async"
+                className="aspect-[4/3] w-full rounded-lg border border-white/10 bg-ink object-cover sm:w-40"
               />
-            </span>
+              <div className="flex flex-wrap gap-2">
+                <label className={uploadButtonClass(busy)}>
+                  {uploading === 'cover' ? `Uploading… ${uploadProgress}%` : 'Replace cover'}
+                  <input
+                    ref={coverRef}
+                    id="pf-upload-cover"
+                    type="file"
+                    accept="image/*"
+                    onChange={(event) => handleFiles(event.target.files, 'cover')}
+                    disabled={busy}
+                    className="sr-only"
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={removeCover}
+                  disabled={busy}
+                  className="inline-flex items-center rounded-lg border border-white/10 px-4 py-2 text-xs font-semibold text-mist transition-colors hover:border-red-400/50 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Remove cover
+                </button>
+              </div>
+            </div>
+          ) : (
+            <label
+              className={`flex flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-gold/30 bg-ink/40 px-4 py-7 text-center transition-colors hover:border-gold/60 hover:bg-gold/[0.04] ${
+                busy ? 'pointer-events-none opacity-50' : 'cursor-pointer'
+              }`}
+            >
+              <span className="text-xs font-semibold uppercase tracking-[0.16em] text-gold-light">
+                {uploading === 'cover' ? `Uploading… ${uploadProgress}%` : 'Upload cover image'}
+              </span>
+              <span className="text-xs text-mist/65">PNG, JPG or WebP — sent securely to Cloudinary</span>
+              <input
+                ref={coverRef}
+                id="pf-upload-cover"
+                type="file"
+                accept="image/*"
+                onChange={(event) => handleFiles(event.target.files, 'cover')}
+                disabled={busy}
+                className="sr-only"
+              />
+            </label>
           )}
-        </Field>
+        </div>
 
-        <Field
-          label={`Gallery images (${galleryCount}/${galleryLimit})`}
-          htmlFor="pf-images"
-          hint={`One image URL per line. Up to ${MAX_PROJECT_IMAGES} images per project including the cover; the cover stays on the frame.`}
-          className="sm:col-span-2"
-        >
-          <textarea
-            id="pf-images"
-            name="images"
-            rows={3}
-            value={form.images}
-            onChange={handleChange}
-            placeholder={'https://res.cloudinary.com/your-cloud/image/upload/shot-1.png\nhttps://res.cloudinary.com/your-cloud/image/upload/shot-2.png'}
-            className="contact-input resize-y font-mono text-xs"
-          />
-        </Field>
-
-        <div className="rounded-xl border border-gold/15 bg-ink/50 p-4 sm:col-span-2">
+        <div className="sm:col-span-2">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-mist">
-                Cloudinary uploads
+                Gallery images ({galleryCount}/{galleryLimit})
               </p>
               <p className="mt-1 text-xs text-mist/65">
-                Upload up to {MAX_PROJECT_IMAGES} images per project (including the cover). The
-                server sends them to Cloudinary securely and only the image URLs are saved
+                Upload up to {MAX_PROJECT_IMAGES} images per project including the cover. Extras
+                appear in the fullscreen viewer; the server sends them to Cloudinary securely
                 ({totalImages}/{MAX_PROJECT_IMAGES} added).
               </p>
             </div>
-            <label
-              className={`inline-flex cursor-pointer items-center rounded-lg border border-gold/40 px-4 py-2 text-xs font-semibold text-gold-light transition-colors hover:border-gold hover:bg-gold/[0.06] ${
-                uploading || totalImages >= MAX_PROJECT_IMAGES
-                  ? 'pointer-events-none opacity-50'
-                  : ''
-              }`}
-            >
-              {uploading ? `Uploading… ${uploadProgress}%` : 'Upload images'}
+            <label className={uploadButtonClass(busy || totalImages >= MAX_PROJECT_IMAGES)}>
+              {uploading === 'gallery' ? `Uploading… ${uploadProgress}%` : 'Upload images'}
               <input
                 ref={fileRef}
                 id="pf-upload"
                 type="file"
                 accept="image/*"
                 multiple
-                onChange={handleUpload}
-                disabled={uploading || totalImages >= MAX_PROJECT_IMAGES}
+                onChange={(event) => handleFiles(event.target.files, 'gallery')}
+                disabled={busy || totalImages >= MAX_PROJECT_IMAGES}
                 className="sr-only"
               />
             </label>
           </div>
-          {uploadError && <p className="mt-2 text-xs text-red-300">{uploadError}</p>}
+
+          {galleryCount > 0 && (
+            <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {galleryUrls.map((url, imageIndex) => (
+                <li
+                  key={`${url}-${imageIndex}`}
+                  className="relative overflow-hidden rounded-lg border border-white/10 bg-ink"
+                >
+                  <img
+                    src={optimizeCloudinary(url, 480)}
+                    alt={`Gallery image ${imageIndex + 1}`}
+                    loading="lazy"
+                    decoding="async"
+                    className="aspect-[4/3] w-full object-cover"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => removeGalleryImage(imageIndex)}
+                    disabled={busy}
+                    aria-label={`Remove gallery image ${imageIndex + 1}`}
+                    className="absolute right-1.5 top-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full border border-white/20 bg-ink/85 text-xs text-parchment transition-colors hover:border-red-400/60 hover:text-red-300 disabled:opacity-50"
+                  >
+                    ✕
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {uploadError && (
+            <p role="alert" className="mt-2 text-xs text-red-300">
+              {uploadError}
+            </p>
+          )}
         </div>
 
         <Field label="Live demo URL" htmlFor="pf-liveUrl">
@@ -350,7 +444,7 @@ const ProjectForm = ({
       <div className="mt-6 flex flex-wrap gap-3">
         <button
           type="submit"
-          disabled={saving || uploading}
+          disabled={saving || busy}
           className="inline-flex items-center justify-center rounded-lg bg-gold px-5 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-gold-light disabled:cursor-not-allowed disabled:opacity-60"
         >
           {saving ? 'Saving...' : isEditing ? 'Save Changes' : 'Create Project'}

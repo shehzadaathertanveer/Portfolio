@@ -33,7 +33,7 @@ export const CornerOrnament = ({ className }) => (
 )
 
 const ProjectFrame = ({ project, index = 0, onOpen }) => {
-  const { title, techStack = [], repoUrl, featured } = project
+  const { title, techStack = [], liveUrl, repoUrl, featured } = project
   const tone = index % 2 === 0 ? 'frame-gold' : 'frame-red'
   const subtitle =
     techStack.length > 0
@@ -73,7 +73,7 @@ const ProjectFrame = ({ project, index = 0, onOpen }) => {
             <CornerOrnament className="frame-corner frame-corner--br" />
             <span className="frame-mat">
               <span className="frame-art">
-                <ProjectArtwork project={project} index={index} />
+                <ProjectArtwork project={project} index={index} priority={index < 3} />
               </span>
               <span className="frame-hint" aria-hidden="true">
                 View piece
@@ -84,30 +84,29 @@ const ProjectFrame = ({ project, index = 0, onOpen }) => {
       </div>
 
       <div className="frame-plaque">
-        {featured && (
-          <span className="frame-star" title="Starred project" aria-label="Starred project">
-            ★
+        <span className="frame-plaque-title">
+          {featured && (
+            <span className="frame-star" title="Starred project" aria-label="Starred project">
+              ★
+            </span>
+          )}
+          {title}
+        </span>
+        <span className="frame-plaque-sub">{subtitle}</span>
+        {(liveUrl || repoUrl) && (
+          <span className="frame-plaque-links">
+            {liveUrl && (
+              <a href={liveUrl} {...EXTERNAL_PROPS} aria-label={`${title} — open the live site`}>
+                Live site <span aria-hidden="true">↗</span>
+              </a>
+            )}
+            {repoUrl && (
+              <a href={repoUrl} {...EXTERNAL_PROPS} aria-label={`${title} — view source code`}>
+                Source <span aria-hidden="true">↗</span>
+              </a>
+            )}
           </span>
         )}
-        {repoUrl ? (
-          <a
-            href={repoUrl}
-            {...EXTERNAL_PROPS}
-            aria-label={`${title} — view source code on GitHub`}
-            className="group/plaque inline-flex items-center gap-1.5 rounded-sm font-serif text-xl leading-tight text-parchment transition-colors hover:text-gold-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70"
-          >
-            {title}
-            <span
-              aria-hidden="true"
-              className="font-sans text-[11px] text-gold/75 transition-transform duration-300 group-hover/plaque:-translate-y-0.5 group-hover/plaque:translate-x-0.5"
-            >
-              ↗
-            </span>
-          </a>
-        ) : (
-          <span className="font-serif text-xl leading-tight text-parchment">{title}</span>
-        )}
-        <span className="frame-plaque-sub">{subtitle}</span>
       </div>
     </article>
   )

@@ -70,12 +70,10 @@ const Experience = () => {
   // Scroll-triggered reveal observer for all .reveal-up blocks once the site appears.
   useEffect(() => {
     if (!siteVisible) return undefined
-    const nodes = Array.from(document.querySelectorAll('.reveal-up'))
-    if (nodes.length === 0) return undefined
-
+    const currentNodes = Array.from(document.querySelectorAll('.reveal-up'))
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     if (reduced || typeof IntersectionObserver === 'undefined') {
-      nodes.forEach((node) => node.classList.add('is-revealed'))
+      currentNodes.forEach((node) => node.classList.add('is-revealed'))
       return undefined
     }
 
@@ -91,16 +89,38 @@ const Experience = () => {
       { threshold: 0.08, rootMargin: '0px 0px -40px 0px' },
     )
 
-    nodes.forEach((node) => {
+    const track = (node) => {
+      if (!(node instanceof HTMLElement) || !node.classList.contains('reveal-up')) return
+      if (node.dataset.revealTracked === '1' || node.classList.contains('is-revealed')) return
+      node.dataset.revealTracked = '1'
       const rect = node.getBoundingClientRect()
       if (rect.top < window.innerHeight * 0.95) {
-        node.classList.add('is-revealed')
+        // Give the browser one frame at the hidden state so the reveal animates.
+        requestAnimationFrame(() => node.classList.add('is-revealed'))
       } else {
         observer.observe(node)
       }
-    })
+    }
 
-    return () => observer.disconnect()
+    currentNodes.forEach(track)
+
+    // Blocks that mount later (e.g. projects fetched from the API) still need
+    // to be observed, otherwise they sit at opacity 0 on the wall.
+    const mutation = new MutationObserver((records) => {
+      for (const record of records) {
+        for (const added of record.addedNodes) {
+          if (added.nodeType !== 1) continue
+          if (added.classList.contains('reveal-up')) track(added)
+          added.querySelectorAll?.('.reveal-up').forEach(track)
+        }
+      }
+    })
+    mutation.observe(document.body, { childList: true, subtree: true })
+
+    return () => {
+      mutation.disconnect()
+      observer.disconnect()
+    }
   }, [siteVisible])
 
   return (

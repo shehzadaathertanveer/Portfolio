@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { PHASE } from '../../hooks/useIntroSequence'
 import { PROFILE } from '../../utils/constants'
 import { preloadGingerCatMoods } from '../../utils/gingerCat'
@@ -52,7 +52,10 @@ const RoomScene = ({ phase, onWake, onSkip, catName = 'Luna' }) => {
   const [stirring, setStirring] = useState(false)
   const [windowOpen, setWindowOpen] = useState(false)
   const [lampOn, setLampOn] = useState(true)
-  const [cover, setCover] = useState({ left: 0, right: 0 })
+  const rootRef = useRef(null)
+  const coverRef = useRef({ left: 0, right: 0 })
+  const lightRef = useRef({ lampOn: true, windowOpen: false })
+  const lightRafRef = useRef(0)
 
   const awake = phase !== PHASE.INTRO && phase !== PHASE.STIR
   const waking = phase === PHASE.STIR
@@ -73,25 +76,53 @@ const RoomScene = ({ phase, onWake, onSkip, catName = 'Luna' }) => {
     [],
   )
 
-  const handleCoverage = useCallback((side, value) => {
-    setCover((prev) => (prev[side] === value ? prev : { ...prev, [side]: value }))
-  }, [])
-
   // Lighting is derived from the three interactive objects:
   // lantern on/off, window sashes open/closed and how much glass the curtains hide.
-  const light = useMemo(() => {
-    const coverAvg = (cover.left + cover.right) / 2
-    const lampLevel = lampOn ? 1 : 0
-    const windowLight = (windowOpen ? 1 : 0.22) * (1 - 0.88 * coverAvg)
+  // Writing the CSS variables straight to the root keeps curtain drags off the
+  // React render path — moving the cloth never re-renders the whole chamber.
+  const applyLighting = useCallback(() => {
+    lightRafRef.current = 0
+    const el = rootRef.current
+    if (!el) return
+    const { left, right } = coverRef.current
+    const coverAvg = (left + right) / 2
+    const lampLevel = lightRef.current.lampOn ? 1 : 0
+    const windowLight = (lightRef.current.windowOpen ? 1 : 0.22) * (1 - 0.88 * coverAvg)
     // The lantern is the main light source, so turning it off (or shutting the
     // curtains) makes a dramatic, clearly visible change — never pitch black.
     const roomLevel = clamp01(0.08 + 0.66 * lampLevel + 0.32 * windowLight)
-    return {
-      lamp: lampLevel,
-      window: Number(windowLight.toFixed(3)),
-      darkness: Number(Math.min(0.88, 1 - roomLevel).toFixed(3)),
+    el.style.setProperty('--lamp-glow', String(lampLevel))
+    el.style.setProperty('--window-glow', String(Number(windowLight.toFixed(3))))
+    el.style.setProperty('--darkness', String(Number(Math.min(0.88, 1 - roomLevel).toFixed(3))))
+  }, [])
+
+  const handleCoverage = useCallback(
+    (side, value) => {
+      if (coverRef.current[side] === value) return
+      coverRef.current[side] = value
+      if (!lightRafRef.current) {
+        lightRafRef.current = requestAnimationFrame(applyLighting)
+      }
+    },
+    [applyLighting],
+  )
+
+  useEffect(() => {
+    lightRef.current.lampOn = lampOn
+    lightRef.current.windowOpen = windowOpen
+    if (lightRafRef.current) {
+      cancelAnimationFrame(lightRafRef.current)
+      lightRafRef.current = 0
     }
-  }, [cover, lampOn, windowOpen])
+    applyLighting()
+  }, [applyLighting, lampOn, windowOpen])
+
+  useEffect(
+    () => () => {
+      if (lightRafRef.current) cancelAnimationFrame(lightRafRef.current)
+    },
+    [],
+  )
 
   const wake = () => {
     if (phase === PHASE.INTRO) onWake()
@@ -108,14 +139,10 @@ const RoomScene = ({ phase, onWake, onSkip, catName = 'Luna' }) => {
 
   return (
     <div
+      ref={rootRef}
       className={`room-scene fixed inset-0 z-30 overflow-hidden text-parchment ${
         lampOn ? 'lamp-on' : 'lamp-off'
       } ${windowOpen ? 'is-window-open' : 'is-window-shut'} ${jumping ? 'room-shake' : ''}`}
-      style={{
-        '--lamp-glow': light.lamp,
-        '--window-glow': light.window,
-        '--darkness': light.darkness,
-      }}
     >
       <CastleBackdrop />
 
