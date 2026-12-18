@@ -1962,6 +1962,15 @@
     display: none;
   }
 }
+/* While the keep is on screen, lift the switch above the footer hints. */
+body:has(.room-scene) .sound-toggle {
+  bottom: 52px;
+}
+@media (max-width: 480px) {
+  body:has(.room-scene) .sound-toggle {
+    bottom: 54px;
+  }
+}
 
 /* ============================================================
    Feed Luna — treat chase overlay

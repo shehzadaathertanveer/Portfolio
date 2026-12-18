@@ -51,6 +51,8 @@ const ProjectForm = ({
   const [uploading, setUploading] = useState(null)
   const [uploadProgress, setUploadProgress] = useState(0)
   const [uploadError, setUploadError] = useState(null)
+  const [dragIndex, setDragIndex] = useState(null)
+  const [dragOverIndex, setDragOverIndex] = useState(null)
   const coverRef = useRef(null)
   const fileRef = useRef(null)
   const isEditing = Boolean(initialValues?.id)
@@ -151,6 +153,62 @@ const ProjectForm = ({
       list.splice(removeIndex, 1)
       return { ...prev, images: list.join('\n') }
     })
+  }
+
+  const moveGalleryImage = (from, to) => {
+    setUploadError(null)
+    setForm((prev) => {
+      const list = splitUrls(prev.images)
+      if (
+        from === to ||
+        from < 0 ||
+        to < 0 ||
+        from >= list.length ||
+        to >= list.length
+      ) {
+        return prev
+      }
+      const [moved] = list.splice(from, 1)
+      list.splice(to, 0, moved)
+      return { ...prev, images: list.join('\n') }
+    })
+  }
+
+  const endDrag = () => {
+    setDragIndex(null)
+    setDragOverIndex(null)
+  }
+
+  const handleDragStart = (event, imageIndex) => {
+    if (busy) {
+      event.preventDefault()
+      return
+    }
+    setDragIndex(imageIndex)
+    setDragOverIndex(imageIndex)
+    event.dataTransfer.effectAllowed = 'move'
+    try {
+      event.dataTransfer.setData('text/plain', String(imageIndex))
+    } catch {
+      /* some browsers restrict dataTransfer reads; state is enough */
+    }
+  }
+
+  const handleDragOver = (event, imageIndex) => {
+    if (dragIndex === null || busy) return
+    event.preventDefault()
+    event.dataTransfer.dropEffect = 'move'
+    setDragOverIndex((current) => (current === imageIndex ? current : imageIndex))
+  }
+
+  const handleDrop = (event, imageIndex) => {
+    if (dragIndex === null || busy) {
+      endDrag()
+      return
+    }
+    event.preventDefault()
+    if (dragIndex !== imageIndex) moveGalleryImage(dragIndex, imageIndex)
+    endDrag()
   }
 
   const handleSubmit = (event) => {
@@ -316,7 +374,8 @@ const ProjectForm = ({
               <p className="mt-1 text-xs text-mist/65">
                 Upload up to {MAX_PROJECT_IMAGES} images per project including the cover. Extras
                 appear in the fullscreen viewer; the server sends them to Cloudinary securely
-                ({totalImages}/{MAX_PROJECT_IMAGES} added).
+                ({totalImages}/{MAX_PROJECT_IMAGES} added). Drag the thumbnails or use the arrows to
+                set the order they appear in the viewer — the cover stays first.
               </p>
             </div>
             <label className={uploadButtonClass(busy || totalImages >= MAX_PROJECT_IMAGES)}>
@@ -336,29 +395,76 @@ const ProjectForm = ({
 
           {galleryCount > 0 && (
             <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {galleryUrls.map((url, imageIndex) => (
-                <li
-                  key={`${url}-${imageIndex}`}
-                  className="relative overflow-hidden rounded-lg border border-white/10 bg-ink"
-                >
-                  <img
-                    src={optimizeCloudinary(url, 480)}
-                    alt={`Gallery image ${imageIndex + 1}`}
-                    loading="lazy"
-                    decoding="async"
-                    className="aspect-[4/3] w-full object-cover"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => removeGalleryImage(imageIndex)}
-                    disabled={busy}
-                    aria-label={`Remove gallery image ${imageIndex + 1}`}
-                    className="absolute right-1.5 top-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full border border-white/20 bg-ink/85 text-xs text-parchment transition-colors hover:border-red-400/60 hover:text-red-300 disabled:opacity-50"
+              {galleryUrls.map((url, imageIndex) => {
+                const isDragging = dragIndex === imageIndex
+                const isDropTarget =
+                  dragIndex !== null && dragOverIndex === imageIndex && !isDragging
+                const viewerPosition = imageIndex + 1 + (hasCover ? 1 : 0)
+                return (
+                  <li
+                    key={`${url}-${imageIndex}`}
+                    draggable={!busy}
+                    onDragStart={(event) => handleDragStart(event, imageIndex)}
+                    onDragOver={(event) => handleDragOver(event, imageIndex)}
+                    onDrop={(event) => handleDrop(event, imageIndex)}
+                    onDragEnd={endDrag}
+                    className={`group relative overflow-hidden rounded-lg border bg-ink transition-[border-color,box-shadow,opacity] ${
+                      isDragging
+                        ? 'border-gold/70 opacity-45'
+                        : 'border-white/10'
+                    } ${
+                      isDropTarget ? 'ring-2 ring-gold/70' : ''
+                    } ${busy ? '' : 'cursor-grab active:cursor-grabbing'}`}
                   >
-                    ✕
-                  </button>
-                </li>
-              ))}
+                    <img
+                      src={optimizeCloudinary(url, 480)}
+                      alt={`Gallery image ${imageIndex + 1}`}
+                      loading="lazy"
+                      decoding="async"
+                      draggable={false}
+                      className="aspect-[4/3] w-full object-cover"
+                    />
+                    <span
+                      className="pointer-events-none absolute left-1.5 top-1.5 inline-flex min-w-6 items-center justify-center rounded-md border border-white/15 bg-ink/85 px-1.5 py-0.5 text-[10px] font-semibold tracking-[0.08em] text-gold-light"
+                      aria-label={`Viewer position ${viewerPosition}`}
+                      data-order={viewerPosition}
+                    >
+                      {String(viewerPosition).padStart(2, '0')}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => removeGalleryImage(imageIndex)}
+                      disabled={busy}
+                      aria-label={`Remove gallery image ${imageIndex + 1}`}
+                      className="absolute right-1.5 top-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full border border-white/20 bg-ink/85 text-xs text-parchment transition-colors hover:border-red-400/60 hover:text-red-300 disabled:opacity-50"
+                    >
+                      ✕
+                    </button>
+                    <div className="absolute inset-x-1.5 bottom-1.5 flex items-center justify-between gap-1">
+                      <button
+                        type="button"
+                        onClick={() => moveGalleryImage(imageIndex, imageIndex - 1)}
+                        disabled={busy || imageIndex === 0}
+                        aria-label={`Move gallery image ${imageIndex + 1} earlier`}
+                        title="Move earlier in the viewer"
+                        className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-white/20 bg-ink/90 text-base leading-none text-parchment shadow-[0_6px_14px_-8px_rgba(0,0,0,0.9)] transition-colors hover:border-gold hover:text-gold-light disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:border-white/20 disabled:hover:text-parchment sm:h-6 sm:w-6 sm:text-sm"
+                      >
+                        <span aria-hidden="true">‹</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => moveGalleryImage(imageIndex, imageIndex + 1)}
+                        disabled={busy || imageIndex === galleryCount - 1}
+                        aria-label={`Move gallery image ${imageIndex + 1} later`}
+                        title="Move later in the viewer"
+                        className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-white/20 bg-ink/90 text-base leading-none text-parchment shadow-[0_6px_14px_-8px_rgba(0,0,0,0.9)] transition-colors hover:border-gold hover:text-gold-light disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:border-white/20 disabled:hover:text-parchment sm:h-6 sm:w-6 sm:text-sm"
+                      >
+                        <span aria-hidden="true">›</span>
+                      </button>
+                    </div>
+                  </li>
+                )
+              })}
             </ul>
           )}
 
