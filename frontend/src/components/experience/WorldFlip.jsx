@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { memo, useEffect, useMemo } from 'react'
 import { WORLD_STEPS, buildWorldFlashPlan } from '../../hooks/useIntroSequence'
 import { playSfx } from '../../utils/sound'
 import { projectCoverImage } from '../../utils/images'
@@ -16,7 +16,7 @@ const initialsOf = (title = '') =>
     .slice(0, 2)
     .toUpperCase() || 'SA'
 
-const IntroWorld = ({ catName, finale = false }) => (
+const IntroWorld = memo(({ catName, finale = false }) => (
   <div className={`world-world world-intro${finale ? ' world-intro--finale' : ''}`}>
     <div className="world-nav">
       <span className="world-logo">
@@ -54,11 +54,11 @@ const IntroWorld = ({ catName, finale = false }) => (
       <span className="world-cat-dots">· · ·</span>
     </div>
   </div>
-)
+))
 
 // A single starred project spotlight, dressed in the same dark-navy and gold
 // language as the intro snapshot and the live portfolio.
-const ProjectWorld = ({ project, index, total }) => {
+const ProjectWorld = memo(({ project, index, total }) => {
   const tone = TONES[index % TONES.length]
   const hasProject = Boolean(project)
   const title = project?.title?.trim() || 'Selected work'
@@ -146,19 +146,18 @@ const ProjectWorld = ({ project, index, total }) => {
       </div>
     </div>
   )
-}
+})
 
 /**
- * The multiverse collapse: the screen snaps between the intro snapshot and a
- * dedicated spotlight for each starred project, then flickers through them
- * again at an accelerating pace before the bright exit flash hands off to the
- * corridor. Purely decorative snapshots, so the flip stays light and never
- * touches the live page underneath.
+ * The multiverse collapse: the screen cuts between the intro snapshot and each
+ * starred project in repeating cycles that accelerate every step, then fades
+ * to white and hands off to the corridor. All snapshots stay mounted so the
+ * rapid cuts never rebuild the DOM or re-decode images mid-cycle.
  */
 const WorldFlip = ({ step, catName, projects = [] }) => {
   useEffect(() => {
-    // worldStep ticks one past the final exit flash just before the hallway
-    // mounts; ignore that extra tick so the exit riser plays only once.
+    // worldStep ticks one past the final white hand-off just before the
+    // hallway mounts; ignore that extra tick so the exit riser plays once.
     if (step >= WORLD_STEPS.length) return
     playSfx('flip', {
       step: Math.min(step, WORLD_STEPS.length - 1),
@@ -166,21 +165,23 @@ const WorldFlip = ({ step, catName, projects = [] }) => {
     })
   }, [step])
 
-  const list = projects.slice(0, 4)
+  const list = useMemo(() => projects.slice(0, 4), [projects])
+  const plan = useMemo(() => buildWorldFlashPlan(list.length), [list.length])
+  const totalFrames = WORLD_STEPS.length - 1
   const lastStep = WORLD_STEPS.length - 1
   const currentStep = Math.min(step, lastStep)
   const isExitFlash = currentStep >= lastStep
-  const plan = buildWorldFlashPlan(list.length)
   const planIndex = Math.min(currentStep, plan.length - 1)
   const slot = plan[planIndex]
   const isIntro = isExitFlash || slot === 'intro'
   const projectSlot = typeof slot === 'number' ? slot : 0
-  const project = list.length > 0 ? list[projectSlot % list.length] : null
   const projectIndex = list.length > 0 ? projectSlot % list.length : 0
   const durationMs = WORLD_STEPS[currentStep] ?? 120
   const kind = isIntro ? 'intro' : 'project'
   const tone = TONES[projectIndex % TONES.length]
-  const flashCount = WORLD_STEPS.length
+  const cycleLen = Math.max(2, list.length + 1)
+  const cycleNo = Math.floor(currentStep / cycleLen) + 1
+  const cyclePos = (currentStep % cycleLen) + 1
 
   return (
     <div
@@ -193,33 +194,50 @@ const WorldFlip = ({ step, catName, projects = [] }) => {
       aria-hidden="true"
     >
       <div
-        key={currentStep}
         className="worlds-stage"
-        style={{ animationDuration: `${Math.max(0.07, (durationMs / 1000) * 0.96)}s` }}
+        style={{
+          animationName: currentStep % 2 === 0 ? 'world-cut-a' : 'world-cut-b',
+          animationDuration: `${Math.max(0.05, (durationMs / 1000) * 0.96)}s`,
+        }}
       >
-        {isIntro ? (
+        <div className={`worlds-layer ${isIntro ? 'is-active' : ''}`}>
           <IntroWorld catName={catName} finale={isExitFlash} />
-        ) : (
-          <ProjectWorld project={project} index={projectIndex} total={list.length || 1} />
+        </div>
+        {list.map((item, index) => (
+          <div
+            key={item?.id ?? `project-${index}`}
+            className={`worlds-layer ${
+              !isIntro && projectIndex === index ? 'is-active' : ''
+            }`}
+          >
+            <ProjectWorld project={item} index={index} total={list.length} />
+          </div>
+        ))}
+        {list.length === 0 && (
+          <div className={`worlds-layer ${!isIntro ? 'is-active' : ''}`}>
+            <ProjectWorld project={null} index={0} total={1} />
+          </div>
         )}
       </div>
 
-      <div
-        key={`flash-${currentStep}`}
-        className="worlds-flash"
-        style={{ animationDuration: `${Math.max(0.09, durationMs / 1000)}s` }}
-      />
-      <div className="worlds-rgb" />
       <div className="worlds-scan" />
-      <div className="worlds-tear" />
-
       <div className="worlds-hud">
         <span className="worlds-hud-live">
-          <span className="worlds-dot" /> FLASH {pad2(Math.min(currentStep + 1, flashCount))} /{' '}
-          {pad2(flashCount)}
+          <span className="worlds-dot" />
+          {isExitFlash
+            ? 'WHITE HANDOFF'
+            : `CYCLE ${pad2(cycleNo)} · ${pad2(cyclePos)}/${pad2(cycleLen)}`}
         </span>
-        <span>{isIntro ? 'WORLD.INTRO' : `WORLD.PROJECT.${pad2(projectIndex + 1)}`}</span>
-        <span className="worlds-hud-alert">REALITY COLLAPSE</span>
+        <span>
+          {isExitFlash
+            ? 'CORRIDOR.LOCK'
+            : isIntro
+              ? 'WORLD.INTRO'
+              : `WORLD.PROJECT.${pad2(projectIndex + 1)}`}
+        </span>
+        <span className="worlds-hud-alert">
+          {isExitFlash ? 'NEXT: EAST WING' : `CUT ${pad2(Math.min(currentStep + 1, totalFrames))}/${pad2(totalFrames)}`}
+        </span>
       </div>
 
       <div className="worlds-frame" />

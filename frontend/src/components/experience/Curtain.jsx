@@ -151,30 +151,15 @@ const FRINGE_FRONT = buildFringe(36, 5, 10, 4)
 /*  Motion                                                             */
 /* ------------------------------------------------------------------ */
 
-const SPRING_STIFFNESS = 150
-const SPRING_DAMPING = 13
-const DRAG_LEAN = 0.0042
-const MAX_DRAG_LEAN = 4.6
-const HOVER_LEAN = 2.1
-
 const Curtain = ({ side, onCoverage }) => {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '')
   const wrapRef = useRef(null)
   const stateRef = useRef({
     p: 0,
-    angle: 0,
-    angleVel: 0,
-    targetAngle: 0,
     dragging: false,
     startX: 0,
     startP: 0,
-    lastX: 0,
-    lastT: 0,
-    lastVelX: 0,
     stageW: 0,
-    stageLeft: 0,
-    raf: 0,
-    lastTime: 0,
     coverage: 0,
     reduced: false,
   })
@@ -182,13 +167,16 @@ const Curtain = ({ side, onCoverage }) => {
   // Pulling the left curtain shut moves it right (+1); the right one left (-1).
   const closeDir = side === 'left' ? 1 : -1
 
+  // Move the cloth with one composited transform. No hover spring and no
+  // rotation loop while dragging: the pointer event only updates translate
+  // and spread, so the cloth stays glued to the cursor.
   const applyTransform = useCallback(() => {
     const el = wrapRef.current
     const s = stateRef.current
     if (!el || !s.stageW) return
     const tx = closeDir * s.p * TRAVEL * s.stageW
     const scale = SCALE_OPEN + (SCALE_CLOSED - SCALE_OPEN) * s.p
-    el.style.transform = `translate3d(${tx.toFixed(2)}px, 0, 0) rotate(${s.angle.toFixed(3)}deg) scaleX(${scale.toFixed(4)})`
+    el.style.transform = `translate3d(${tx.toFixed(1)}px, 0, 0) scaleX(${scale.toFixed(4)})`
   }, [closeDir])
 
   const reportCoverage = useCallback(
@@ -197,9 +185,11 @@ const Curtain = ({ side, onCoverage }) => {
       const cover = Number(
         clamp01((s.p * COVER_TRAVEL - COVER_MARGIN) / COVER_SPAN).toFixed(3),
       )
-      if (force || Math.abs(cover - s.coverage) > 0.003) {
+      // Coarser updates while dragging keep the room lighting quiet; release
+      // forces the exact final coverage.
+      if (force || Math.abs(cover - s.coverage) > 0.025) {
         s.coverage = cover
-        onCoverage?.(side, cover)
+        onCoverage?.(side, cover, force)
       }
     },
     [onCoverage, side],
@@ -212,43 +202,11 @@ const Curtain = ({ side, onCoverage }) => {
     const s = stateRef.current
     if (rect.width > 0) {
       s.stageW = rect.width
-      s.stageLeft = rect.left
     } else if (!s.stageW) {
       s.stageW = 360
     }
     applyTransform()
   }, [applyTransform])
-
-  const tick = useCallback(
-    function tickFrame(now) {
-      const s = stateRef.current
-      s.raf = 0
-      const dt = Math.min(0.048, Math.max(0.008, (now - (s.lastTime || now)) / 1000)) || 0.016
-      s.lastTime = now
-
-      // Critically-ish damped spring gives the cloth its trailing swing and
-      // settles with a small natural overshoot after a drag.
-      const acc =
-        -SPRING_STIFFNESS * (s.angle - s.targetAngle) - SPRING_DAMPING * s.angleVel
-      s.angleVel += acc * dt
-      s.angle += s.angleVel * dt
-      const settled =
-        Math.abs(s.angle - s.targetAngle) < 0.015 && Math.abs(s.angleVel) < 0.04
-      if (settled) {
-        s.angle = s.targetAngle
-        s.angleVel = 0
-      }
-      applyTransform()
-      if (!settled) s.raf = requestAnimationFrame(tickFrame)
-      else s.lastTime = 0
-    },
-    [applyTransform],
-  )
-
-  const kick = useCallback(() => {
-    const s = stateRef.current
-    if (!s.raf) s.raf = requestAnimationFrame(tick)
-  }, [tick])
 
   useEffect(() => {
     const s = stateRef.current
@@ -265,57 +223,15 @@ const Curtain = ({ side, onCoverage }) => {
     }
     const onReduceChange = (event) => {
       s.reduced = event.matches
-      if (event.matches) {
-        s.targetAngle = 0
-        s.angle = 0
-        s.angleVel = 0
-        applyTransform()
-      }
     }
     reduceQuery.addEventListener?.('change', onReduceChange)
     return () => {
       resizeObserver?.disconnect()
       window.removeEventListener('resize', measureStage)
       reduceQuery.removeEventListener?.('change', onReduceChange)
-      if (s.raf) cancelAnimationFrame(s.raf)
-      s.raf = 0
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-
-  const hoverLeanFor = (clientX) => {
-    const s = stateRef.current
-    if (!s.stageW) return 0
-    const centerFrac =
-      closeDir === 1
-        ? CENTER_OPEN + s.p * TRAVEL
-        : 1 - (CENTER_OPEN + s.p * TRAVEL)
-    const centerX = s.stageLeft + centerFrac * s.stageW
-    const half = Math.max(24, (PANEL_W * s.stageW) / 2)
-    return clamp((clientX - centerX) / half, -1, 1) * HOVER_LEAN
-  }
-
-  const handlePointerEnter = (event) => {
-    const s = stateRef.current
-    if (s.dragging || s.reduced) return
-    measureStage()
-    s.targetAngle = hoverLeanFor(event.clientX)
-    kick()
-  }
-
-  const handlePointerMove = (event) => {
-    const s = stateRef.current
-    if (s.dragging || s.reduced) return
-    s.targetAngle = hoverLeanFor(event.clientX)
-    kick()
-  }
-
-  const handlePointerLeave = () => {
-    const s = stateRef.current
-    if (s.dragging) return
-    s.targetAngle = 0
-    kick()
-  }
 
   const handlePointerDown = (event) => {
     if (event.button !== undefined && event.button !== 0) return
@@ -327,12 +243,6 @@ const Curtain = ({ side, onCoverage }) => {
     s.dragging = true
     s.startX = event.clientX
     s.startP = s.p
-    s.lastX = event.clientX
-    s.lastT = performance.now()
-    s.lastVelX = 0
-    s.angleVel = 0
-    s.angle = Number(s.angle) || 0
-    s.targetAngle = 0
     wrapRef.current?.classList.add('is-dragging')
     try {
       wrapRef.current?.setPointerCapture?.(event.pointerId)
@@ -341,34 +251,16 @@ const Curtain = ({ side, onCoverage }) => {
     }
 
     const onMove = (moveEvent) => {
-      const now = performance.now()
-      const dt = Math.max(0.008, (now - s.lastT) / 1000)
-      const velX = (moveEvent.clientX - s.lastX) / dt
-      s.lastX = moveEvent.clientX
-      s.lastT = now
-      s.lastVelX = s.lastVelX * 0.55 + velX * 0.45
-
       const delta = ((moveEvent.clientX - s.startX) * closeDir) / travelPx
       const nextP = clamp01(s.startP + delta)
       if (nextP !== s.p) {
         s.p = nextP
         reportCoverage()
+        applyTransform()
       }
-      if (s.reduced) {
-        s.targetAngle = 0
-        s.angle = 0
-        s.angleVel = 0
-      } else {
-        // The hem trails behind the rod while the cloth slides sideways.
-        const lean = clamp(s.lastVelX * DRAG_LEAN, -MAX_DRAG_LEAN, MAX_DRAG_LEAN)
-        s.targetAngle = Number(lean.toFixed(3))
-      }
-      applyTransform()
-      kick()
     }
     const onUp = () => {
       s.dragging = false
-      s.targetAngle = 0
       wrapRef.current?.classList.remove('is-dragging')
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
@@ -377,7 +269,6 @@ const Curtain = ({ side, onCoverage }) => {
       if (Math.abs(s.p - s.startP) > 0.06) {
         playSfx('curtainSwish', { pan: side === 'left' ? -0.3 : 0.3 })
       }
-      if (!s.reduced) kick()
     }
     window.addEventListener('pointermove', onMove)
     window.addEventListener('pointerup', onUp)
@@ -389,9 +280,6 @@ const Curtain = ({ side, onCoverage }) => {
       ref={wrapRef}
       className={`curtain curtain-${side}`}
       aria-hidden="true"
-      onPointerEnter={handlePointerEnter}
-      onPointerMove={handlePointerMove}
-      onPointerLeave={handlePointerLeave}
       onPointerDown={handlePointerDown}
     >
       <svg viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} preserveAspectRatio="none" focusable="false">

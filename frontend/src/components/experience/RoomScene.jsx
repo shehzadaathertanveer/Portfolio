@@ -54,9 +54,14 @@ const RoomScene = ({ phase, onWake, onSkip, catName = 'Luna' }) => {
   const [windowOpen, setWindowOpen] = useState(false)
   const [lampOn, setLampOn] = useState(true)
   const rootRef = useRef(null)
+  const veilRef = useRef(null)
+  const windowLightRef = useRef(null)
+  const lampLightRef = useRef(null)
   const coverRef = useRef({ left: 0, right: 0 })
   const lightRef = useRef({ lampOn: true, windowOpen: false })
   const lightRafRef = useRef(0)
+  const varsRef = useRef({ lamp: -1, window: -1, darkness: -1 })
+  const varsDirtyRef = useRef(true)
 
   const awake = phase !== PHASE.INTRO && phase !== PHASE.STIR
   const waking = phase === PHASE.STIR
@@ -104,15 +109,49 @@ const RoomScene = ({ phase, onWake, onSkip, catName = 'Luna' }) => {
     // The lantern is the main light source, so turning it off (or shutting the
     // curtains) makes a dramatic, clearly visible change — never pitch black.
     const roomLevel = clamp01(0.08 + 0.66 * lampLevel + 0.32 * windowLight)
-    el.style.setProperty('--lamp-glow', String(lampLevel))
-    el.style.setProperty('--window-glow', String(Number(windowLight.toFixed(3))))
-    el.style.setProperty('--darkness', String(Number(Math.min(0.88, 1 - roomLevel).toFixed(3))))
+    const darkness = Math.min(0.88, 1 - roomLevel)
+    // Only rewrite the inherited custom properties on settled/state changes:
+    // they are only read by the three light layers, so a curtain drag can stay
+    // on composited opacity writes and never invalidate style for the chamber.
+    if (varsDirtyRef.current) {
+      varsDirtyRef.current = false
+      const vars = varsRef.current
+      if (vars.lamp !== lampLevel) {
+        vars.lamp = lampLevel
+        el.style.setProperty('--lamp-glow', String(lampLevel))
+      }
+      const winFixed = Number(windowLight.toFixed(3))
+      if (vars.window !== winFixed) {
+        vars.window = winFixed
+        el.style.setProperty('--window-glow', String(winFixed))
+      }
+      const darkFixed = Number(darkness.toFixed(3))
+      if (vars.darkness !== darkFixed) {
+        vars.darkness = darkFixed
+        el.style.setProperty('--darkness', String(darkFixed))
+      }
+    }
+    // Drive the three full-screen light layers with opacity directly so a
+    // curtain drag only repaints those composited layers instead of restyling
+    // every descendant that reads the custom properties.
+    if (veilRef.current) veilRef.current.style.opacity = String(Number((darkness * 0.72).toFixed(3)))
+    if (windowLightRef.current) {
+      windowLightRef.current.style.opacity = String(Number((windowLight * 1.05).toFixed(3)))
+    }
+    if (lampLightRef.current) lampLightRef.current.style.opacity = String(lampLevel)
   }, [])
 
   const handleCoverage = useCallback(
-    (side, value) => {
-      if (coverRef.current[side] === value) return
+    (side, value, final = false) => {
+      if (coverRef.current[side] === value) {
+        if (final) {
+          varsDirtyRef.current = true
+          if (!lightRafRef.current) lightRafRef.current = requestAnimationFrame(applyLighting)
+        }
+        return
+      }
       coverRef.current[side] = value
+      if (final) varsDirtyRef.current = true
       if (!lightRafRef.current) {
         lightRafRef.current = requestAnimationFrame(applyLighting)
       }
@@ -123,6 +162,7 @@ const RoomScene = ({ phase, onWake, onSkip, catName = 'Luna' }) => {
   useEffect(() => {
     lightRef.current.lampOn = lampOn
     lightRef.current.windowOpen = windowOpen
+    varsDirtyRef.current = true
     if (lightRafRef.current) {
       cancelAnimationFrame(lightRafRef.current)
       lightRafRef.current = 0
@@ -325,9 +365,9 @@ const RoomScene = ({ phase, onWake, onSkip, catName = 'Luna' }) => {
       </div>
 
       {/* lighting layers: darkness veil + warm lantern wash + cool moonlight */}
-      <div className="room-light-layer room-dark-veil" aria-hidden="true" />
-      <div className="room-light-layer room-light-window" aria-hidden="true" />
-      <div className="room-light-layer room-light-lamp" aria-hidden="true" />
+      <div ref={veilRef} className="room-light-layer room-dark-veil" aria-hidden="true" />
+      <div ref={windowLightRef} className="room-light-layer room-light-window" aria-hidden="true" />
+      <div ref={lampLightRef} className="room-light-layer room-light-lamp" aria-hidden="true" />
     </div>
   )
 }

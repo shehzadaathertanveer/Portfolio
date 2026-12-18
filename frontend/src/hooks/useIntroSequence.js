@@ -14,34 +14,24 @@ export const PHASE = {
   REVEAL: 'reveal',
 }
 
-// The meltdown snaps between the intro snapshot and one dedicated snapshot
-// per starred project, then rips through them twice at an accelerating pace.
-// The final entry is the bright hold that hands off to the haunted hallway.
+// The meltdown snaps between the intro snapshot and each starred project in
+// repeated cycles. Every cut comes faster than the last, then the final frame
+// holds and the screen fades to white before the haunted corridor.
 export const WORLD_SLOTS = 4
-export const WORLD_CYCLES = 2
-export const WORLD_STEPS = [150, 150, 135, 135, 120, 120, 105, 105, 92, 92, 80, 80, 70, 70, 520]
+// 17 visible cuts + one final white hand-off hold (~2.2s total).
+export const WORLD_STEPS = [
+  220, 195, 170, 148, 130, 115, 102, 90, 80, 72, 65, 59, 54, 50, 47, 44, 42, 500,
+]
 export const WORLD_TOTAL_MS = WORLD_STEPS.reduce((sum, step) => sum + step, 0)
 
 // One plan entry per timed step except the final exit flash. Built from the
 // actual number of starred projects so every flash spotlights real work (no
 // empty/duplicate "Nº 04/03" slots when fewer than four are starred).
 export const buildWorldFlashPlan = (projectCount = 0) => {
-  const target = Math.max(1, WORLD_STEPS.length - 1)
+  const frameCount = WORLD_STEPS.length - 1
   const count = Math.max(1, Math.min(WORLD_SLOTS, projectCount || 1))
-  const plan = []
-  for (let i = 0; i < count && plan.length < target; i += 1) {
-    plan.push('intro', i)
-  }
-  if (plan.length < target && plan[plan.length - 1] !== 'intro') {
-    plan.push('intro')
-  }
-  let next = 0
-  while (plan.length < target - 1) {
-    plan.push(next % count)
-    next += 1
-  }
-  while (plan.length < target) plan.push('intro')
-  return plan
+  const cycle = ['intro', ...Array.from({ length: count }, (_, i) => i)]
+  return Array.from({ length: frameCount }, (_, i) => cycle[i % cycle.length])
 }
 
 const NEXT_PHASE = {

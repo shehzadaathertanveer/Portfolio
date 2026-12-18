@@ -796,36 +796,131 @@ const SFX = {
   chaos(a, o) {
     const { t } = o
     const v = o.volume ?? 1
-    // Reality tearing open: sub drop, dissonant swarm, digital glitches and a
-    // white-hot riser that ends in a wash of sparks.
-    swell(a, o.bus, { type: 'sine', f0: 78, f1: 32, t, dur: 2.15, gain: 0.2 * v, attack: 0.06, release: 0.85 })
-    for (let i = 0; i < 3; i += 1) {
-      swell(a, o.bus, { type: 'sawtooth', f0: 55 + i * 7.5, f1: 42 + i * 4, t, dur: 1.9, gain: 0.035 * v, attack: 0.1, release: 0.65, filterType: 'lowpass', filterFreq: 230, q: 1.4, pan: -0.4 + i * 0.4, detune: i % 2 ? 18 : -12 })
+    // Post-shatter meltdown: a tape-stopping bass descent in D minor,
+    // accelerating glitch stutters and a strained circuit whine, then a warm
+    // inhale that lifts into the world-cycle montage. Dark and rhythmic rather
+    // than a wall of noise, so it reads clearly after the glass break.
+    swell(a, o.bus, { type: 'sine', f0: 84, f1: 28, t, dur: 2.08, gain: 0.2 * v, attack: 0.05, release: 0.85 })
+    for (let i = 0; i < 2; i += 1) {
+      swell(a, o.bus, {
+        type: 'sawtooth',
+        f0: 55 - i * 3,
+        f1: 30 - i * 2,
+        t,
+        dur: 1.95,
+        gain: 0.03 * v,
+        attack: 0.12,
+        release: 0.7,
+        filterType: 'lowpass',
+        filterFreq: 210,
+        q: 1.2,
+        pan: i ? 0.32 : -0.32,
+        detune: i ? 12 : -9,
+      })
     }
-    // rising pressure sweep
-    puff(a, o.bus, { t, dur: 1.85, gain: 0.16 * v, attack: 0.2, hold: 0.5, f0: 240, f1: 4800, q: 1.6, pan: -0.15, glide: 1.85 })
-    puff(a, o.bus, { t: t + 0.18, dur: 1.6, gain: 0.09 * v, attack: 0.25, hold: 0.4, f0: 900, f1: 6200, q: 2.2, pan: 0.25, glide: 1.6 })
-    // rapid glitch chatter
+    // Tape-stop descending bass steps: D3 C3 Bb2 A2 G2 F2 D2.
+    const bassSteps = [50, 48, 46, 45, 43, 41, 38]
+    bassSteps.forEach((midi, i) => {
+      const start = t + 0.02 + i * 0.19
+      const f = mtof(midi)
+      ping(a, o.bus, {
+        type: 'sawtooth',
+        f0: f,
+        f1: f * 0.68,
+        t: start,
+        dur: 0.17,
+        gain: 0.052 * v,
+        attack: 0.004,
+        filterType: 'lowpass',
+        filterFreq: 520 - i * 34,
+        q: 2.1,
+        pan: i % 2 ? 0.24 : -0.24,
+      })
+      ping(a, o.bus, {
+        type: 'triangle',
+        f0: f * 2,
+        f1: f * 1.36,
+        t: start,
+        dur: 0.11,
+        gain: 0.026 * v,
+        attack: 0.003,
+        pan: i % 2 ? -0.2 : 0.2,
+      })
+    })
+    // Accelerating glitch groove: D-minor arp blips with soft digital ticks.
+    const arp = [74, 77, 81, 79, 74, 72, 77, 76]
+    let at = t + 0.08
+    let gap = 0.17
     for (let i = 0; i < 16; i += 1) {
-      const start = t + 0.04 + i * 0.098 + Math.random() * 0.035
-      const f = 180 + Math.random() * 2200
-      const pan = (Math.random() * 2 - 1) * 0.85
-      ping(a, o.bus, { type: i % 3 === 0 ? 'square' : 'sawtooth', f0: f, f1: f * (0.45 + Math.random() * 1.9), t: start, dur: 0.035 + Math.random() * 0.07, gain: (0.03 + Math.random() * 0.036) * v, attack: 0.002, filterType: 'bandpass', filterFreq: 800 + Math.random() * 2800, q: 4.5, pan })
+      const f = mtof(arp[i % arp.length] + (i > 11 ? -12 : 0))
+      const pan = i % 2 ? 0.44 : -0.44
+      ping(a, o.bus, {
+        type: i % 4 === 0 ? 'square' : 'triangle',
+        f0: f,
+        f1: f * (i % 3 === 0 ? 0.5 : 0.82),
+        t: at,
+        dur: Math.min(0.11, 0.045 + gap * 0.35),
+        gain: (i % 4 === 0 ? 0.024 : 0.03) * v,
+        attack: 0.002,
+        filterType: 'bandpass',
+        filterFreq: Math.min(3600, f * 2.4),
+        q: 3.4,
+        pan,
+      })
+      puff(a, o.bus, {
+        t: at,
+        dur: 0.035,
+        gain: 0.04 * v,
+        attack: 0.0015,
+        filterType: 'highpass',
+        f0: 4200 + (i % 3) * 500,
+        q: 0.65,
+        pan: -pan,
+      })
       if (i % 4 === 0) {
-        puff(a, o.bus, { t: start, dur: 0.05, gain: 0.075 * v, attack: 0.002, filterType: 'highpass', f0: 3200 + Math.random() * 2800, q: 0.8, pan: -pan })
+        thump(a, o.bus, { t: at, f0: 96, f1: 52, dur: 0.12, gain: 0.1 * v })
       }
+      at += gap
+      gap = Math.max(0.055, gap * 0.915)
     }
-    // glassy electrical arcs
-    for (let i = 0; i < 6; i += 1) {
-      puff(a, o.bus, { t: t + 0.12 + i * 0.27, dur: 0.1, gain: 0.075 * v, attack: 0.002, filterType: 'bandpass', f0: 4200 - i * 280, f1: 1800, q: 3.2, pan: i % 2 ? 0.55 : -0.55 })
+    // Strained circuit whine winding down while pressure builds underneath.
+    for (let i = 0; i < 2; i += 1) {
+      swell(a, o.bus, {
+        type: 'sawtooth',
+        f0: 740 + i * 5,
+        f1: 110 + i * 6,
+        t: t + 0.04,
+        dur: 1.45,
+        gain: 0.023 * v,
+        attack: 0.08,
+        release: 0.5,
+        filterType: 'lowpass',
+        filterFreq: 900,
+        q: 3.4,
+        pan: i ? 0.2 : -0.2,
+        detune: i ? -11 : 9,
+      })
     }
-    // white flash at the end
-    puff(a, o.bus, { t: t + 1.55, dur: 0.75, gain: 0.16 * v, attack: 0.04, hold: 0.06, filterType: 'highpass', f0: 2200, f1: 5200, q: 0.6 })
-    for (let i = 0; i < 6; i += 1) {
-      const f = 880 + i * 190 + Math.random() * 120
-      ping(a, o.bus, { type: 'triangle', f0: f, f1: f * 0.62, t: t + 1.5 + i * 0.075, dur: 0.09, gain: 0.04 * v, attack: 0.003, pan: i % 2 ? 0.55 : -0.55 })
+    puff(a, o.bus, { t: t + 0.15, dur: 1.45, gain: 0.075 * v, attack: 0.25, hold: 0.35, f0: 280, f1: 3200, q: 1.7, pan: 0.1, glide: 1.45 })
+    puff(a, o.bus, { t: t + 0.4, dur: 1.2, gain: 0.045 * v, attack: 0.2, hold: 0.3, f0: 720, f1: 5200, q: 2.4, pan: -0.25, glide: 1.2 })
+    // Gloved electrical crackles, kept short and glassy.
+    for (let i = 0; i < 4; i += 1) {
+      puff(a, o.bus, {
+        t: t + 0.28 + i * 0.32,
+        dur: 0.085,
+        gain: 0.036 * v,
+        attack: 0.002,
+        filterType: 'bandpass',
+        f0: 3800 - i * 320,
+        f1: 1800,
+        q: 3.8,
+        pan: i % 2 ? 0.55 : -0.55,
+      })
     }
-    thump(a, o.bus, { t: t + 1.56, f0: 120, f1: 36, dur: 0.55, gain: 0.28 * v })
+    // Final inhale / harmonic lift handing over to the world-cycle cuts.
+    puff(a, o.bus, { t: t + 1.33, dur: 0.69, gain: 0.1 * v, attack: 0.2, hold: 0.06, filterType: 'highpass', f0: 700, f1: 5200, q: 0.8 })
+    ping(a, o.bus, { type: 'triangle', f0: 293.66, f1: 587.33, t: t + 1.35, dur: 0.64, gain: 0.04 * v, attack: 0.28, pan: -0.12, filterType: 'lowpass', filterFreq: 1800 })
+    ping(a, o.bus, { type: 'sine', f0: 440, f1: 880, t: t + 1.38, dur: 0.6, gain: 0.03 * v, attack: 0.26, pan: 0.12 })
   },
 
   flip(a, o) {
@@ -834,14 +929,13 @@ const SFX = {
     const total = Math.max(2, o.total ?? 12)
     const step = clamp(o.step ?? 0, 0, total - 1)
     const up = step % 2 === 0
-    const f = up ? 340 + step * 46 : 1180 - step * 38
+    const f = up ? 340 + step * 40 : 1180 - step * 34
     const last = step >= total - 1
-    // Whoosh sweeping with the flip, a small tuned "blip", and on the final
-    // flip a bright riser + sparkle into the corridor.
-    puff(a, o.bus, { t, dur: 0.19, gain: (last ? 0.12 : 0.07) * v, attack: 0.02, f0: up ? 480 : 2700, f1: up ? 2800 : 620, q: 1.2, pan: up ? -0.35 : 0.35 })
-    ping(a, o.bus, { type: 'triangle', f0: Math.max(130, f), f1: up ? f * 1.42 : f * 0.68, t, dur: 0.12, gain: (last ? 0.06 : 0.045) * v, attack: 0.004, pan: up ? -0.3 : 0.3 })
-    ping(a, o.bus, { type: 'sine', f0: Math.max(130, f) * 2.02, t: t + 0.01, dur: 0.08, gain: 0.014 * v, attack: 0.003, pan: up ? 0.25 : -0.25 })
-    puff(a, o.bus, { t: t + 0.03, dur: 0.14, gain: 0.04 * v, attack: 0.02, filterType: 'highpass', f0: 2600, q: 0.7, pan: up ? 0.2 : -0.2 })
+    // Whoosh sweeping with the cut, a tuned blip, and on the final white
+    // hand-off a bright riser + chime cluster into the corridor.
+    puff(a, o.bus, { t, dur: 0.17, gain: (last ? 0.12 : 0.06) * v, attack: 0.02, f0: up ? 480 : 2700, f1: up ? 2800 : 620, q: 1.2, pan: up ? -0.35 : 0.35 })
+    ping(a, o.bus, { type: 'triangle', f0: Math.max(130, f), f1: up ? f * 1.42 : f * 0.68, t, dur: 0.11, gain: (last ? 0.06 : 0.04) * v, attack: 0.004, pan: up ? -0.3 : 0.3 })
+    ping(a, o.bus, { type: 'sine', f0: Math.max(130, f) * 2.02, t: t + 0.01, dur: 0.08, gain: 0.013 * v, attack: 0.003, pan: up ? 0.25 : -0.25 })
     if (last) {
       puff(a, o.bus, { t: t + 0.02, dur: 0.68, gain: 0.15 * v, attack: 0.06, hold: 0.08, filterType: 'highpass', f0: 1600, f1: 5200, q: 0.6 })
       ;[587.33, 880, 1174.66, 1479.98].forEach((note, i) => {
@@ -1675,10 +1769,12 @@ export const playSfx = (name, options = {}) => {
   const effect = SFX[name]
   if (!effect || !ctx || !sfxBus) return false
   // React StrictMode re-runs mount effects in development; don't flam the
-  // same cue twice when a component remounts within a few frames.
+  // same cue twice when a component remounts within a few frames. Stepped
+  // cues (world flips) key by step so the fastest cuts never drop a beat.
+  const statKey = typeof options.step === 'number' ? `${name}:${options.step}` : name
   const nowMs = performance.now()
-  if (nowMs - (stats.lastAt.get(name) ?? -Infinity) < 60) return false
-  stats.lastAt.set(name, nowMs)
+  if (nowMs - (stats.lastAt.get(statKey) ?? -Infinity) < 60) return false
+  stats.lastAt.set(statKey, nowMs)
   if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume().catch(() => {})
   const start = ctx.currentTime + 0.004 + (options.delay || 0)
   try {
