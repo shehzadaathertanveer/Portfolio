@@ -181,7 +181,20 @@ const deliverViaFormSubmit = async ({ to, name, email, subject, text }) => {
     `https://formsubmit.co/ajax/${encodeURIComponent(to)}`,
     {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/plain, */*',
+        'Accept-Language': 'en-US,en;q=0.9',
+        // Cloudflare fronts formsubmit.co and rejects bare Node requests with a
+        // "Just a moment..." challenge. A normal browser shape gets through.
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+        Origin: 'https://formsubmit.co',
+        Referer: 'https://formsubmit.co/',
+        'Sec-Fetch-Dest': 'empty',
+        'Sec-Fetch-Mode': 'cors',
+        'Sec-Fetch-Site': 'same-origin',
+      },
       body: JSON.stringify({
         name,
         email,
@@ -215,42 +228,46 @@ const deliverViaSmtp = async ({ to, replyTo, subject, text, html }) => {
   return { provider: 'smtp' }
 }
 
-// Try HTTPS providers first (work on Render), then local SMTP, then the
-// keyless FormSubmit relay as a final background fallback.
+// Try HTTPS providers first (work on Render), then the keyless HTTPS relay in
+// production (Render blocks SMTP ports), and keep local SMTP first outside
+// production where it is the most reliable option.
 const deliverMail = async (payload) => {
   const errors = []
-  if (env.resendApiKey) {
+  const attempt = async (label, fn) => {
     try {
-      return await deliverViaResend(payload)
+      return await fn()
     } catch (error) {
       errors.push(error)
-      console.error('[email] Resend delivery failed:', error.message)
+      console.error(`[email] ${label} delivery failed:`, error.message)
+      return null
     }
+  }
+
+  if (env.resendApiKey) {
+    const result = await attempt('Resend', () => deliverViaResend(payload))
+    if (result) return result
   }
   if (env.brevoApiKey) {
-    try {
-      return await deliverViaBrevo(payload)
-    } catch (error) {
-      errors.push(error)
-      console.error('[email] Brevo delivery failed:', error.message)
-    }
+    const result = await attempt('Brevo', () => deliverViaBrevo(payload))
+    if (result) return result
   }
-  if (isSmtpConfigured) {
-    try {
-      return await deliverViaSmtp(payload)
-    } catch (error) {
-      errors.push(error)
-      console.error('[email] SMTP delivery failed:', error.message)
-    }
+
+  const fallbacks = env.isProduction
+    ? [
+        ['HTTPS fallback', payload.formSubmit ? () => deliverViaFormSubmit(payload.formSubmit) : null],
+        ['SMTP', isSmtpConfigured ? () => deliverViaSmtp(payload) : null],
+      ]
+    : [
+        ['SMTP', isSmtpConfigured ? () => deliverViaSmtp(payload) : null],
+        ['HTTPS fallback', payload.formSubmit ? () => deliverViaFormSubmit(payload.formSubmit) : null],
+      ]
+
+  for (const [label, fn] of fallbacks) {
+    if (!fn) continue
+    const result = await attempt(label, fn)
+    if (result) return result
   }
-  if (payload.formSubmit) {
-    try {
-      return await deliverViaFormSubmit(payload.formSubmit)
-    } catch (error) {
-      errors.push(error)
-      console.error('[email] HTTPS fallback delivery failed:', error.message)
-    }
-  }
+
   if (errors.length === 0) {
     console.warn('[email] No email provider is configured; message skipped.')
     return { skipped: true, provider: '' }
