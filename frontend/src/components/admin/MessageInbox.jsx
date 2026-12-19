@@ -14,7 +14,7 @@ const EMAIL_BADGES = {
     className: 'border-emerald-300/25 bg-emerald-400/10 text-emerald-200',
   },
   pending: {
-    label: 'Emailing…',
+    label: 'Emailing...',
     className: 'border-amber-300/25 bg-amber-400/10 text-amber-200',
   },
   failed: {
@@ -160,12 +160,11 @@ const MessageInbox = ({ onUnauthorized }) => {
 
       {!loading && !error && messages.some((message) => ['failed', 'skipped'].includes(message.emailStatus)) && (
         <div className="mb-4 rounded-2xl border border-amber-300/25 bg-amber-400/[0.06] p-4 text-sm text-amber-100">
-          <p className="font-semibold">Notification emails are not being delivered.</p>
+          <p className="font-semibold">Some messages were not emailed.</p>
           <p className="mt-1 leading-relaxed text-amber-100/75">
-            Add <code className="rounded bg-black/30 px-1">RESEND_API_KEY</code> (or{' '}
-            <code className="rounded bg-black/30 px-1">BREVO_API_KEY</code> +{' '}
-            <code className="rounded bg-black/30 px-1">MAIL_FROM</code>) to the server
-            environment, then use <strong>Resend email</strong> on a message below.
+            This usually means the server had no reachable mail provider when they arrived.
+            Once mail is configured, use <strong>Resend email</strong> on those messages below to
+            deliver them now.
           </p>
         </div>
       )}
