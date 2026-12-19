@@ -1,5 +1,6 @@
 import nodemailer from 'nodemailer'
 import { env, isSmtpConfigured } from '../config/env.js'
+import { Setting } from '../models/Setting.js'
 
 let transporter = null
 
@@ -100,7 +101,7 @@ const resolveBrevoSender = async () => {
         )
         const chosen = match || active[0]
         brevoSendersCache = {
-          name: chosen.name || configured.name,
+          name: configured.name || 'Shehzada Ather Portfolio',
           email: chosen.email,
         }
         brevoSendersFetchedAt = Date.now()
@@ -275,6 +276,22 @@ const deliverMail = async (payload) => {
   // Keep every provider failure in the stored error so the admin panel shows
   // the real cause (e.g. blocked SMTP + FormSubmit Cloudflare 403).
   throw new Error(errors.map((error) => error.message).join(' | '))
+}
+
+// Load an optional Brevo key stored in the private settings field when the
+// deployment cannot set environment variables. Environment values still win.
+export const loadRuntimeMailConfig = async () => {
+  if (env.brevoApiKey) return
+  try {
+    const doc = await Setting.findOne({ key: 'site' }).select('+brevoApiKey').lean()
+    const key = String(doc?.brevoApiKey || '').trim()
+    if (key) {
+      env.brevoApiKey = key
+      console.log('[email] Loaded Brevo API key from portfolio settings.')
+    }
+  } catch (error) {
+    console.error('[email] Could not load runtime mail config:', error.message)
+  }
 }
 
 const escapeHtml = (value = '') =>

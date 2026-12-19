@@ -1,10 +1,12 @@
 import app from './app.js'
 import { connectDB, disconnectDB } from './config/db.js'
 import { env } from './config/env.js'
+import { loadRuntimeMailConfig } from './services/email.service.js'
 
 const start = async () => {
   try {
     await connectDB()
+    await loadRuntimeMailConfig()
     const server = app.listen(env.port, () => {
       console.log(`Server running on port ${env.port} [${env.nodeEnv}]`)
     })

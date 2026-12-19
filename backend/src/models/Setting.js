@@ -42,6 +42,9 @@ const settingSchema = new mongoose.Schema(
     adminPasswordSalt: { type: String, default: '', select: false },
     resetTokenHash: { type: String, default: '', select: false },
     resetTokenExpiresAt: { type: Date, default: null, select: false },
+    // Optional server-side mail credential for deployments where Render env
+    // vars cannot be edited. Never returned by the API.
+    brevoApiKey: { type: String, default: '', select: false },
   },
   {
     timestamps: true,
@@ -55,6 +58,7 @@ const settingSchema = new mongoose.Schema(
         delete ret.adminPasswordSalt
         delete ret.resetTokenHash
         delete ret.resetTokenExpiresAt
+        delete ret.brevoApiKey
         return ret
       },
     },
