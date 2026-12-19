@@ -33,6 +33,7 @@ const MessageInbox = ({ onUnauthorized }) => {
   const [error, setError] = useState(null)
   const [reloadKey, setReloadKey] = useState(0)
   const [busyId, setBusyId] = useState(null)
+  const [notice, setNotice] = useState(null)
 
   const handleError = useCallback(
     (err) => {
@@ -99,6 +100,32 @@ const MessageInbox = ({ onUnauthorized }) => {
     }
   }
 
+  const handleResend = async (message) => {
+    setBusyId(message.id)
+    setNotice(null)
+    try {
+      const response = await contactService.resend(message.id)
+      const updated = response.data
+      setMessages((prev) =>
+        prev.map((item) => (item.id === message.id ? updated : item)),
+      )
+      setNotice({
+        id: message.id,
+        ok: updated.emailStatus === 'sent',
+        text:
+          updated.emailStatus === 'sent'
+            ? `Notification email sent${updated.emailProvider ? ` via ${updated.emailProvider}` : ''}.`
+            : updated.emailStatus === 'skipped'
+              ? 'No email provider is configured on the server yet.'
+              : `Email still failed: ${updated.emailError || 'unknown error'}`,
+      })
+    } catch (err) {
+      handleError(err)
+    } finally {
+      setBusyId(null)
+    }
+  }
+
   const unreadCount = messages.filter((message) => !message.read).length
 
   return (
@@ -128,6 +155,18 @@ const MessageInbox = ({ onUnauthorized }) => {
           <Button variant="outline" className="mt-4" onClick={refresh}>
             Try Again
           </Button>
+        </div>
+      )}
+
+      {!loading && !error && messages.some((message) => ['failed', 'skipped'].includes(message.emailStatus)) && (
+        <div className="mb-4 rounded-2xl border border-amber-300/25 bg-amber-400/[0.06] p-4 text-sm text-amber-100">
+          <p className="font-semibold">Notification emails are not being delivered.</p>
+          <p className="mt-1 leading-relaxed text-amber-100/75">
+            Add <code className="rounded bg-black/30 px-1">RESEND_API_KEY</code> (or{' '}
+            <code className="rounded bg-black/30 px-1">BREVO_API_KEY</code> +{' '}
+            <code className="rounded bg-black/30 px-1">MAIL_FROM</code>) to the server
+            environment, then use <strong>Resend email</strong> on a message below.
+          </p>
         </div>
       )}
 
@@ -190,6 +229,16 @@ const MessageInbox = ({ onUnauthorized }) => {
                 </div>
 
                 <div className="flex shrink-0 gap-2">
+                  {(message.emailStatus === 'failed' || message.emailStatus === 'skipped') && (
+                    <button
+                      type="button"
+                      disabled={busyId === message.id}
+                      onClick={() => handleResend(message)}
+                      className="rounded-lg border border-gold/30 px-3 py-1.5 text-xs font-semibold text-gold-light transition-colors hover:border-gold hover:bg-gold/[0.08] disabled:opacity-50"
+                    >
+                      Resend email
+                    </button>
+                  )}
                   {!message.read && (
                     <button
                       type="button"
@@ -214,6 +263,11 @@ const MessageInbox = ({ onUnauthorized }) => {
               <p className="mt-3 whitespace-pre-line border-t border-white/[0.06] pt-3 text-sm leading-relaxed text-mist">
                 {message.message}
               </p>
+              {notice?.id === message.id && (
+                <p className={`mt-2 text-xs ${notice.ok ? 'text-emerald-300' : 'text-red-300'}`}>
+                  {notice.text}
+                </p>
+              )}
             </li>
             )
           })}

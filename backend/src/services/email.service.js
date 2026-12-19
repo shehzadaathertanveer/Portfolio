@@ -50,18 +50,75 @@ const readProviderError = async (response) => {
   return `${response.status} ${String(detail).slice(0, 180)}`.trim()
 }
 
-const senderAddress = () => {
-  if (env.mailFrom) {
-    const match = env.mailFrom.match(/<([^>]+)>/)
-    return (match ? match[1] : env.mailFrom).trim()
-  }
-  if (env.smtp.user) return env.smtp.user
-  return 'onboarding@resend.dev'
-}
-
 const senderHeader = (address = env.mailFrom || env.smtp.user || 'onboarding@resend.dev') => {
   if (address.includes('<')) return address
   return `Shehzada Ather Portfolio <${address}>`
+}
+
+const parseSender = (value) => {
+  const raw = String(value || '').trim()
+  const match = raw.match(/^(.*?)\s*<([^>]+)>\s*$/)
+  if (match) {
+    return {
+      name: match[1].trim() || 'Shehzada Ather Portfolio',
+      email: match[2].trim(),
+    }
+  }
+  return { name: 'Shehzada Ather Portfolio', email: raw }
+}
+
+let brevoSendersCache = null
+let brevoSendersFetchedAt = 0
+
+// Brevo only accepts senders that are verified on the account. MAIL_FROM is
+// optional: when it is missing (or points at an unverified address) fall back
+// to one of the account's active senders so notifications keep flowing.
+const resolveBrevoSender = async () => {
+  const configured = parseSender(env.mailFrom || env.smtp.user)
+  if (brevoSendersCache && Date.now() - brevoSendersFetchedAt < 10 * 60 * 1000) {
+    return brevoSendersCache
+  }
+  try {
+    const response = await fetchWithTimeout(
+      'https://api.brevo.com/v3/senders',
+      {
+        headers: { 'api-key': env.brevoApiKey, Accept: 'application/json' },
+      },
+      9000,
+    )
+    if (response.ok) {
+      const data = await response.json().catch(() => ({}))
+      const active = (data.senders || []).filter(
+        (sender) => sender?.email && sender.active !== false,
+      )
+      if (active.length > 0) {
+        const preferred = [configured.email, env.smtp.user]
+          .filter(Boolean)
+          .map((email) => email.toLowerCase())
+        const match = active.find((sender) =>
+          preferred.includes(String(sender.email).toLowerCase()),
+        )
+        const chosen = match || active[0]
+        brevoSendersCache = {
+          name: chosen.name || configured.name,
+          email: chosen.email,
+        }
+        brevoSendersFetchedAt = Date.now()
+        if (configured.email && configured.email.toLowerCase() !== chosen.email.toLowerCase()) {
+          console.warn(
+            `[email] Brevo sender ${configured.email} is not verified; using ${chosen.email} instead.`,
+          )
+        }
+        return brevoSendersCache
+      }
+    }
+  } catch (error) {
+    console.error('[email] Could not load Brevo senders:', error.message)
+  }
+  if (!configured.email) {
+    throw new Error('Brevo requires MAIL_FROM or a verified sender address')
+  }
+  return configured
 }
 
 const deliverViaResend = async ({ to, replyTo, subject, text, html }) => {
@@ -91,12 +148,9 @@ const deliverViaResend = async ({ to, replyTo, subject, text, html }) => {
 }
 
 const deliverViaBrevo = async ({ to, replyToName, replyToEmail, subject, text, html }) => {
-  // Brevo requires a verified sender address, so MAIL_FROM (or the legacy
-  // SMTP_MAIL Gmail address) must be set rather than an onboarding default.
-  const senderEmail = env.mailFrom ? senderAddress() : env.smtp.user
-  if (!senderEmail) {
-    throw new Error('Brevo requires MAIL_FROM to be set to a verified sender address')
-  }
+  // Brevo requires a verified sender address. Prefer MAIL_FROM, but fall back
+  // to an active sender on the account when it is missing or unverified.
+  const sender = await resolveBrevoSender()
   const response = await fetchWithTimeout(
     'https://api.brevo.com/v3/smtp/email',
     {
@@ -106,7 +160,7 @@ const deliverViaBrevo = async ({ to, replyToName, replyToEmail, subject, text, h
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        sender: { name: 'Shehzada Ather Portfolio', email: senderEmail },
+        sender: { name: sender.name, email: sender.email },
         to: [{ email: to }],
         replyTo: { name: replyToName || 'Portfolio visitor', email: replyToEmail || to },
         subject,
@@ -201,7 +255,9 @@ const deliverMail = async (payload) => {
     console.warn('[email] No email provider is configured; message skipped.')
     return { skipped: true, provider: '' }
   }
-  throw errors[errors.length - 1]
+  // Keep every provider failure in the stored error so the admin panel shows
+  // the real cause (e.g. blocked SMTP + FormSubmit Cloudflare 403).
+  throw new Error(errors.map((error) => error.message).join(' | '))
 }
 
 const escapeHtml = (value = '') =>

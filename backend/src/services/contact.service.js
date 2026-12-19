@@ -5,6 +5,8 @@ export const contactService = {
 
   getAll: () => Message.find().sort({ createdAt: -1 }),
 
+  getById: (id) => Message.findById(id),
+
   markAsRead: (id) =>
     Message.findByIdAndUpdate(id, { read: true }, { returnDocument: 'after' }),
 

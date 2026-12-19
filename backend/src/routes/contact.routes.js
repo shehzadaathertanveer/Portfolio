@@ -26,6 +26,7 @@ router
   .post(contactLimiter, validate(contactSchema), asyncHandler(contactController.sendMessage))
 
 router.patch('/:id/read', protect, asyncHandler(contactController.markMessageRead))
+router.post('/:id/resend', protect, asyncHandler(contactController.resendMessageNotification))
 router.delete('/:id', protect, asyncHandler(contactController.deleteMessage))
 
 export default router
